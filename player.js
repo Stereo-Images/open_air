@@ -2315,8 +2315,9 @@
       const mutedKick = version >= 46;
       const quietHats = version >= 52;
       const snarePickup = version >= 54 && event.snarePickup === true;
-      const organBloom = version >= 53 ? event.organBloom ?? 0 : 0;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58].includes(version);
+      const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
+      const fixedRoom = version === 59;
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2327,7 +2328,7 @@
       const organHarmonics = [1, 0.45 + color() * 0.08, 0.24 + color() * 0.08,
         0.12 + color() * 0.06, 0.04 + color() * 0.025, 0.025 + color() * 0.015];
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
-      return { time, ending: false, ...(reference?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
+      return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
         if(version>=40||reference)note={...note,motion:event.spectralMotion};
         if(version>=39&&(note.kind==='voice-damp'||note.dub))return {...note,time};
         if (note.kind === "kick" || note.kind === "hat" || note.kind === "snare" || note.kind === "ride" || (note.kind === "kit-stop" || note.kind === "kit-level")) return {...note,time,hatShade,hatResidue,noiseSeed:event.seed,deepKick,forwardKick,foregroundKit,mutedKick,quietHats,snarePickup,kitDub:version>=39,kitPolish:version>=34,kitGroove:version>=32,kit808:version>=30,kitDelay:version>=28,kitBeat:60/(note.bpm??window.OpenModular.STEADY_KIT_BPM??90)};

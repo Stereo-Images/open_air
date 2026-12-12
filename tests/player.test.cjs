@@ -2378,3 +2378,28 @@ test('format-51 restores the exact format-49 bell, organ, bass, drums and room a
  }
  assert.deepEqual(renders[1],renders[0]);
 });
+
+test('format 59 renders the same opening live and offline with the fixed spectral room',async()=>{
+ const core=require('../modular-core');
+ const ensemble=new core.OpeningStudyEnsemble({seed:42,tone:121,now:0});
+ for(let i=0;i<4;i++) ensemble.join('w'+i,{seed:81+i*136,length:'long',now:0});
+ for(let i=0;i<194;i++) ensemble.plan(i/5);
+ const score=core.validateScore(ensemble.snapshot(40));
+ const live=modularAudioHarness(), offline=modularAudioHarness();
+ await live.sandbox.OpenModularAudio.start(42,59);
+ for(const e of score.events){
+   live.contexts[0].currentTime=e.time;
+   live.sandbox.OpenModular.clock=()=>e.time;
+   assert.ok(live.sandbox.OpenModularAudio.schedule({...e,at:e.time+2.5}));
+ }
+ const pending=offline.sandbox.OpenModularAudio.export(score),ctx=offline.contexts[0];
+ for(const boundary of ctx.suspensions){ctx.currentTime=boundary.time;boundary.resolve();await new Promise(resolve=>setImmediate(resolve));}
+ assert.deepEqual(voiceControls(live.contexts[0],2.5),voiceControls(ctx));
+ for(const context of [live.contexts[0],ctx]){
+   const low=context.nodes.find(n=>n.kind==='convolver').connections.find(n=>n.type==='lowpass');
+   assert.equal(low.frequency.value,4200);
+   assert.equal(low.frequency.events.length,0);
+ }
+ ctx.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
+ live.sandbox.OpenModularAudio.stop();live.advance(.2);
+});
