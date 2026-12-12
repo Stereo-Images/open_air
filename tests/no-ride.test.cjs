@@ -45,7 +45,7 @@ test('new scores reject a ride while historical gentle-bell scores keep their ex
   JSON.stringify(run(make(42,length,4,121,old.module.exports.GentleBellStudyEnsemble))));
 });
 
-test('ordinary Play can generate the exact delivered Luminous take through the normal shared worker',()=>{
+test('ordinary Play can generate the current Luminous arrangement through the normal shared worker',()=>{
  let now=0,tick;const draws=[81,217,353,489,91],scope={
   self:{},performance:{timeOrigin:0,now:()=>now*1000},Uint32Array,structuredClone,
   crypto:{getRandomValues(a){assert.ok(draws.length);a[0]=draws.shift();return a;}},
@@ -62,7 +62,7 @@ test('ordinary Play can generate the exact delivered Luminous take through the n
  const clients=Array.from({length:4},()=>connect('melodic'));clients.push(connect('drummer'));
  const host=clients[0];host.send({type:'play',tone:121,seed:42});
  host.send({type:'performance',request:1});const recipe=host.messages.find(m=>m.type==='recipe').recipe;
- assert.equal(recipe.planner,'hat-variation-study');assert.equal(draws.length,0);
+ assert.equal(recipe.planner,'bell-swell-study');assert.equal(draws.length,0);
  for(let i=0;i<4600;i++){now=i/5;host.send({type:'ping'});tick();}
  host.send({type:'score',request:2});const score=host.messages.findLast(m=>m.type==='score').score;
  assert.ok(!host.messages.some(m=>m.type==='error'));
@@ -70,5 +70,5 @@ test('ordinary Play can generate the exact delivered Luminous take through the n
  const names=new Map([...recipe.players.map((p,i)=>[p.id,'w'+i]),[recipe.drummer.id,'d']]);
  const normalized=core.validateScore({...score,events:score.events.map(e=>({...e,performer:names.get(e.performer)}))});
  const hash=require('node:crypto').createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
- assert.equal(hash,'685c1854118c8ad68cd1452833a963f896e4f84e40817d09bb175b07c726862d');
+ assert.equal(hash,'63d03142ea35daad73fa6b443fc83ca0049bc30d5c6d02ca8a3d6a4e41e03687');
 });
