@@ -62,7 +62,7 @@ test('ordinary Play can generate the current Luminous arrangement through the no
  const clients=Array.from({length:4},()=>connect('melodic'));clients.push(connect('drummer'));
  const host=clients[0];host.send({type:'play',tone:121,seed:42});
  host.send({type:'performance',request:1});const recipe=host.messages.find(m=>m.type==='recipe').recipe;
- assert.equal(recipe.planner,'rhythm-shift-study');assert.equal(draws.length,0);
+ assert.equal(recipe.planner,'residue-study');assert.equal(draws.length,0);
  for(let i=0;i<4600;i++){now=i/5;host.send({type:'ping'});tick();}
  host.send({type:'score',request:2});const score=host.messages.findLast(m=>m.type==='score').score;
  assert.ok(!host.messages.some(m=>m.type==='error'));
@@ -70,5 +70,5 @@ test('ordinary Play can generate the current Luminous arrangement through the no
  const names=new Map([...recipe.players.map((p,i)=>[p.id,'w'+i]),[recipe.drummer.id,'d']]);
  const normalized=core.validateScore({...score,events:score.events.map(e=>({...e,performer:names.get(e.performer)}))});
  const hash=require('node:crypto').createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
- assert.equal(hash,'a67b81e38d2cd0578f932eaa3f7e6fe1be1a83fd02e04307a99a961fce088446');
+ assert.equal(hash,'91c08d4c626afbd71d5f8f9a089077b3b27885b981a60449b8047a224ccfa073');
 });

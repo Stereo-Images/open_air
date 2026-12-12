@@ -2161,13 +2161,22 @@ test('reference bell and organ playback keeps legacy voices with wet-only room m
  live.sandbox.OpenModularAudio.stop();live.advance(.2);assert.equal(live.api.state().nodes,0);
 });
 
-for(const [name,version] of [['warm',44],['foreground',45],['muted-kick',46],['climate',47],['warm-arc',48],['reference-voicing',49],['gentle-bell',50],['no-ride',52],['bloom',53],['pickup',54],['hat-variation',55],['bell-swell',56],['rhythm-shift',57]]) test(`${name} study bell and organ playback keeps legacy voices with wet-only room motion`,async()=>{
+for(const [name,version] of [['warm',44],['foreground',45],['muted-kick',46],['climate',47],['warm-arc',48],['reference-voicing',49],['gentle-bell',50],['no-ride',52],['bloom',53],['pickup',54],['hat-variation',55],['bell-swell',56],['rhythm-shift',57],['residue',58],['residue-short',58]]) test(`${name} study bell and organ playback keeps legacy voices with wet-only room motion`,async()=>{
  const score={...require(`./fixtures/${name}-score.cjs`)(),version},live=modularAudioHarness(),offline=modularAudioHarness();
  await live.sandbox.OpenModularAudio.start(42,version);
  for(const e of score.events){live.contexts[0].currentTime=e.time;live.sandbox.OpenModular.clock=()=>e.time;assert.ok(live.sandbox.OpenModularAudio.schedule({...e,at:e.time+2.5}));}
  const pending=offline.sandbox.OpenModularAudio.export(score),ctx=offline.contexts[0];
  for(const boundary of ctx.suspensions){ctx.currentTime=boundary.time;boundary.resolve();await new Promise(resolve=>setImmediate(resolve));}
  assert.deepEqual(voiceControls(live.contexts[0],2.5),voiceControls(ctx));
+ if(name.startsWith('residue')) {
+  const echoes=ctx.nodes.filter(n=>n.kind==='filter'&&n.type==='lowpass'&&n.frequency.events.some(e=>e[0]==='ramp'&&e[1]===4500)&&n.frequency.events.some(e=>e[0]==='set'&&e[1]===8000));
+  assert.ok(echoes.length>=8);
+  const finalBell=score.events.findLast(e=>e.notes[0].kind==='bell');
+  for(const filter of echoes){
+   const wet=filter.connections.find(n=>n.kind==='gain');
+   assert.ok(wet.gain.events.some(e=>e[0]==='ramp'&&e[1]===0&&e[2]<finalBell.time+finalBell.notes[0].duration));
+  }
+ }
  if(name==='bell-swell') assert.ok(ctx.nodes.some(n=>n.kind==='filter'&&n.type==='lowpass'&&n.frequency.events.filter(e=>e[0]==='ramp'&&e[1]<=1400).length>3));
  const wet=ctx.nodes.filter(n=>n.kind==='convolver').flatMap(n=>n.connections).filter(n=>n.kind==='filter'&&n.type==='lowpass');
  assert.equal(wet.length,1);assert.equal(wet[0].Q.value,-3.1);assert.ok(wet[0].frequency.events.filter(e=>e[0]==='ramp').length>20);
