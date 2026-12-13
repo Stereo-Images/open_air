@@ -22,15 +22,15 @@ The other windows contribute pitched voices without creating duplicate audio out
 
 Use the same desktop browser, profile, and site for all windows. Root tuning is **110–200 Hz**, default **121 Hz**. Use `?room=name` for a separate ensemble on the same computer. New windows inherit the starting player's Short or Long choice, but individual finite voices retain their own end times. Save the score and reopen all windows after updating.
 
-## Reference arrangement
+## Opening phrases
 
-New performances use **score format 55**. The public project version remains **v0.1.0**. The format-35 bell-and-organ instruments and register underpin a recurring chord form, with separate drummer controls. The reference recording is *Open_Modular_110_130_BPM_10min.m4a*. Its measured opening pitches and timings match the earlier seed-42 arrangement at a 121 Hz root, with player seeds 81, 217, 353 and 489. The new seed-42 Luminous opening restores its first two pitch sets and original organ controls. The later recurring harmony, beat grid and drum structure remain the newer composition; the complete reference recording is not reproduced verbatim.
+New performances use **score format 61**. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
 
-The single lead bell stays within **220–415.3 Hz** and never strikes the same pitch more than **four consecutive times**. It retains a **5 ms attack** and evolving FM envelope. The restored pitch-relative low-pass has a **10% lower cutoff**, an absolute **1.4 kHz ceiling**, and a flat response for a softer upper-mid edge. FM index is capped at **0.9**. Modest seeded strike-level variation and a slightly greater reverb send shade repeated notes; the cutoff stays fixed throughout each note. Dry lead notes do not overlap. Bell, organ and bass attacks share the drum clock: they fall on beats or eighth-note offbeats, including delayed bass entries. Block lengths follow that grid, while the warm envelopes and full room decays remain. The clock continues during drum rests, and tempo changes begin at shared beat boundaries. Up to three softer organ voices support it, avoiding duplicate upper pitch classes and semitone clusters; bass can descend to approximately **E1 (41.2 Hz)**. Each study chooses one recurring four-chord route and keeps its tonal center throughout. Bass inversions stay inside the current chord.
+Each Long opening takes six to twelve gestures from the earlier four-part bell and organ generator. The ensemble seed determines the melodic line, supporting harmony and intervals between attacks. A separate draw can thin one later gesture to bell and organ alone. Some phrases finish before that happens.
 
-Ordinary Play draws fresh player seeds from eight bell profiles with different overtone ratios, brightness and detuning. The opening lead’s identity stays with the whole piece when players rotate, so a sharper bell does not arrive in the latter half. Each chord pass still has its own FM shape, but its peak depth cannot exceed the opening’s; strike brightness cannot rise above the opening either. Sparse organ passages do not automatically turn up the bell. Small seeded velocity changes and the closing fade remain. Saved scores preserve all of these choices.
+Short scales the durations to 40%, with a minimum of 0.8 seconds per gesture, and trims whole gestures to fit 17 seconds. Save the ensemble score to recall a performance with its original player sounds.
 
-All three harmonic routes use the reference organ texture: the original seeded registration, stereo position, slow flange, partially wet filter movement and air. Its **0.18–0.4 s** attack, **0.45 s** release, original quiet level and **30% room send** are restored. Rich opening chords use a full rootless shell when the register and player count permit, rather than a single organ note. Supporting voices remain through open space, recollection and coda; the sparse slot and coda use one organ voice. Density is chosen before voice leading, so section changes do not arbitrarily delete notes from a completed voicing. Bell and organ levels gradually recede in the closing passage. The spectral room retains long decays and the drum-coupled wet motion described below, with no added limiter or normalization.
+The bell keeps one harmonic profile throughout the study. Its two carriers sit about 1.2 cents either side of the written pitch, with a 2:1 FM ratio, a base modulation index of 0.85 and a 72/28 balance. Bells use the pitch-relative filter, per-strike FM curves, 5 ms attack and original room send. Organ voices keep their 0.18–0.4 second attack, 0.45 second release, slow flange, filter movement and 30% send throughout. The closing fade remains. Earlier scores keep their own rendering paths.
 
 **Short lasts about 2–3 minutes; Long lasts 10–15 minutes, including the room decay.** New windows share the original study clock. Short uses an opening, one groove, open space and a remembered ending. Long moves from opening to first groove, open space, main groove, recollection and coda. Its main groove continues into recollection on the same clock, thinning toward the ending instead of restarting after another long dropout.
 
@@ -46,27 +46,47 @@ The luminous route retains the earlier I–ii–IV–vi direction. Dorian uses a
 
 The four slots alternate richer and sparser voicings. A sus2 slot has at most one organ voice beneath the bell, with no third or seventh added; bass can continue underneath. Rich slots vary between two and three organ voices as passes return, within the available pitch classes and register. Organ voicings omit the chord root and use the reference’s economical voice leading; thirds, sevenths and ninths emerge from those shells instead of forcing a ninth into every full voicing. Seventh chords naturally use fewer voices than ninth chords. The bass supplies the root or a planned inversion, and the lead can use the root melodically. Bass establishes the roots on the first pass, then occasionally uses a fifth or third in the same chord, held through that harmonic span; the borrowed chord keeps its root.
 
-Dwell is uneven but beat-aligned: Short gives a chord one to three bell attacks, while Long gives it three to six. Different passes redistribute these dwell counts without changing the chord order. Melodic phrases and economical organ voicings vary over that recurring foundation. Each complete pass has its own seeded FM gesture and bounded depth, giving the same warm bell a related but different color. Later recollections fit the opening figure to the current chord, keeping its original pitches wherever compatible; they do not interrupt the route. The coda restores the first-pass FM color. The reference bell profile and 5 ms attack remain, with the static filter shading described above; no continuous dry-bell filter sweep is introduced. Infinite is not offered for new performances; historical Infinite scores remain replayable.
+After the opening, uneven chord lengths follow the beat grid. Short gives each chord one to three bell attacks and Long gives it three to six. Later recollections fit the opening figure to the current harmony.
 
-Long performances gradually expand the organ during the second rhythmic stretch, then withdraw that expansion through the closing recollection. The lowest organ voice gains a quiet octave foundation above the bass register. The organ adds modest lower-harmonic warmth, wider stereo placement and a 5% filter opening. This leaves the opening, Short performances and bell melody unchanged.
+The opening stays clear of the rhythmic filter sweep, which enters later with the drums.
+
+## Bell swell in the groove
+
+The groove still exposes the lead for about eight bars in Long or four in Short. Bass and organ entries pause while the tails decay.
+
+The low-pass opens from 22% of the normal cutoff to full brightness on beats two and four, then closes over half a beat.
+
+## Sixteen bars of changing pulse
+
+Short starts with sparse offbeats and reserves sixteen bars of its single groove for the change. It starts after up to four bars, depending on the space before the closing fade.
+
+Long leaves the last bar of each sixteen-bar phrase in the first groove free of new drum attacks. Bells, organ and echoes continue. The second groove establishes the beat for sixteen bars before the rates begin to change. Both lengths leave a small gap in the hats at eight-bar boundaries before the transition.
+
+Over 64 beats, the kick rate falls continuously from full to half speed while the offbeat hat rate rises from full to double. The two lines move between grid points, completing 48 kicks and 96 hats. The hat strokes shorten as they accelerate. The existing motif returns at double speed over half-time kicks. Harmony, snare, echo times and bell swells keep their clocks.
+
+## Percussion ending and subtle hat shading
+
+Both durations let the final percussion passage dissolve beneath the pitched ensemble. Across its last eight bars in Short or twelve in Long, kicks thin to occasional downbeats and stop first, snare punctuation ceases, and hats reduce to two then one quiet strike per bar. Existing sparse passages remain sparse. No new hats occur within 4.5 seconds of the nominal drum exit, leaving time for all eight existing echoes to finish naturally before the cutoff and before the final bell and organ tails.
+
+The closing hat echoes gently darken from 8 kHz to 4.5 kHz while their gain fades to zero. The existing eight-repeat, 38% decay remains; no extra feedback or extra repeats are added. Elsewhere, one slow seeded 73-second cycle changes hat decay by at most ±3% and the hat low-pass cutoff by at most ±2%. Timing, pitches, chord pace and bell-swell automation are unchanged. Formats 58 onward store the shading and ending markers for matching playback and export; older scores retain their original sound.
 
 ## Drum windows and room motion
 
-The optional drummer follows the reference's seeded **110–130 BPM** passages, with tempo fixed within each passage. Its 808-style kit establishes a dry foreground against the wet bells and organ. The kick establishes quarter notes during the active grooves. Across Long’s closing recollection, it thins to half notes, then occasional downbeats, then silence. Snare punctuation stops, and hats lose density and level as the coda approaches. Closed/open metallic hats retain a remembered four-bar motif, with offbeat pickups, brief sixteenth-note flurries and deliberate holes; at most six hats sound per bar. Occasional snare punctuation stays sparse: at most one per eight bars, with an 88% offbeat preference. Drum attacks use exact sixteenth-note subdivisions of the same clock, with no timing jitter or triplets.
+The optional drummer follows the reference's seeded **110–130 BPM** passages, with tempo fixed within each passage. Its 808-style kit establishes a dry foreground against the wet bells and organ. The kick establishes quarter notes during the active grooves. Across Long’s closing recollection, it thins to half notes, then occasional downbeats, then silence. Snare punctuation stops, and hats lose density and level as the coda approaches. Closed/open metallic hats retain a remembered four-bar motif, with offbeat pickups, brief sixteenth-note flurries and deliberate holes; at most six hats sound per bar before the transition, and up to twelve after it. Occasional snare punctuation stays sparse: at most one per eight bars, with an 88% offbeat preference. Outside the transition, drum attacks use exact sixteenth-note subdivisions (thirty-seconds for doubled hats) of the same clock, with no timing jitter or triplets.
 
 Long performances with a drummer add one muted three-tap snare pickup before the second rhythmic stretch. The taps occupy the last one-and-a-half beats, rise gently in level, and finish half a beat before the entry. Short performances and ordinary chord changes receive no pickup.
 
 The hats alternate fuller phrases with quieter eight-bar passages on beats two and four. In Long, the drummer varies a few bars between 48% and 76% of the way from the second groove’s entrance to the start of the fade. A short open offbeat closes on the next sixteenth. A three-stroke closed figure leans on its middle note and falls away. The seed chooses which comes first in each eight-bar phrase. Only whole bars qualify, and the drummer skips an open figure that would land on the snare.
 
-In the seed-42 *Luminous* arrangement, this changes six bars between 7:00 and 8:00. Other seeds follow their own tempo and section length. Short, the first groove and the closing fade keep their original phrasing. Both hat sounds and their echoes stay at 70% of their earlier level. The ride remains silent.
+The middle of the second groove varies the hat pattern. Both hat sounds and their echoes stay at 70% of their earlier level. The ride remains silent.
 
 The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its upper body harmonics are reduced, and a separate damper fades the sustained body out within **300 ms**. The independent **12 ms** attack retains its level and shape, so the pulse stays defined while the body is quieter, darker and shorter. Its existing **6 dB** dry lift remains. Hats gain **14 dB** on their dry path, a brief **6 ms** body shoulder and a small seeded noise component alongside the six-oscillator metallic bank; their high-pass opens to **5.5 kHz**. The shared kit compressor is removed for new performances so the kick does not duck the hat attacks. Gentle saturation still rounds the combined kit peaks.
 
 Eight alternating hat echoes retain their dotted-eighth timing and 38% feedback-equivalent decay. They branch before the new dry gains, making the immediate hits more prominent relative to their echoes. The drummer's **0–100%** level controls the whole kit and echoes together over a **20 ms** ramp. Without a drummer, the pitched ensemble continues alone.
 
-A gentle low-pass strictly **after the shared reverb convolver** adds unsynchronized **0.015–0.035 Hz** motion. Its baseline opens while the actual drum window runs, then dims after the cut, mute or drummer departure, using **12 s opening / 18 s closing time constants**. A subtle **±250 Hz** drift overlays the baseline, keeping the combined cutoff within **1.6–4.5 kHz**. Existing tails continue; this motion never sweeps the dry bell filter. No onset-sampled bell macro brightness is added.
+Formats 59–61 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
 
-Dry hats sample a separate **40–80 s** wave at each hit, moving their 10 kHz band-pass center by **±8–10%**. The waves retain their phase through silent passages. The new wet low-pass uses Web Audio Q **−3.1 dB** (a flat response); the hat band-pass retains **Q 0.65**. Motion and the original clock are saved with the score for replay and export.
+Dry hats retain the slow 40–80 second drift around 10 kHz with Q 0.65.
 
 ## Keeping a performance
 
@@ -74,7 +94,7 @@ Expand **Keep a performance** in a player to save the captured ensemble score, l
 
 Exports are **44.1 kHz, 16-bit stereo WAV**. Rendering retains the complete room, trimming only final padding below −80 dBFS with at least two seconds beyond the dry notes and the last above-threshold sample. Interior gaps are never trimmed. Supported browsers schedule long exports in small batches and release finished voices. Browsers without offline suspension schedule the score upfront; long exports still require substantial memory.
 
-Saved formats **1–18 and 22–54** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
+Saved formats **1–18 and 22–60** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
 
 ## Running locally
 

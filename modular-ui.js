@@ -92,7 +92,7 @@
     async function generatePerformance() {
       const recipe = await requestScore("performance");
       if (!recipe?.players?.length) throw Error("Start at least one player first.");
-      const planner = new Worker("modular-export-worker.js?v=modular-65");
+      const planner = new Worker("modular-export-worker.js?v=modular-71");
       try {
         return await new Promise((resolve, reject) => {
           planner.onmessage = ({ data }) => {
@@ -199,7 +199,7 @@
     function connect() {
       if (worker) { worker.port.postMessage({ type: "disconnect" }); worker.port.close(); }
       ready = false;
-      worker = new SharedWorker(new URL("modular-worker.js?v=modular-65", location.href), { name: `open-modular-65-${room}` });
+      worker = new SharedWorker(new URL("modular-worker.js?v=modular-71", location.href), { name: `open-modular-71-${room}` });
       worker.onerror = () => fail("Modular could not connect. Reload this page to try again.");
       worker.port.onmessageerror = () => fail("The ensemble connection failed. Reload to try again.");
       worker.port.onmessage = ({ data }) => {

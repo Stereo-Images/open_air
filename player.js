@@ -636,7 +636,7 @@
       const origin = audioContext.currentTime + 0.05;
       initializeNoteDrift(audioContext, seed);
       if(version>=39&&version<=40)initializeDubRoom(audioContext,reverbNode.buffer,origin);
-      if([41,42,43,44,45,46,47,48,49,50,51,52,53,54,55].includes(version))spatialStates.get(audioContext).referenceRoom={low:reverbLP,until:origin};
+      if([41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58].includes(version))spatialStates.get(audioContext).referenceRoom={low:reverbLP,until:origin};
       const sendOutput = highpassOutput(audioContext, reverbSend, highpass ? 60 : 0, ownHighpass);
       sendOutput.connect(reverbPreDelay);
       resonators = createMovingResonators(audioContext, sendOutput, reverbPreDelay, undefined,
@@ -1239,6 +1239,11 @@
       filter.type = "lowpass";
       filter.frequency.value = note.filterCutoff ?? Math.min(freq * 3.5, 6000);
       filter.Q.value = note.filterQ ?? 0.6;
+      if (note.bellSwell) {
+        for (const [i, point] of note.bellSwell.entries())
+          filter.frequency[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](
+            note.filterCutoff * point.level, time + point.time);
+      }
 
       carrier.frequency.value = voice.frequency;
       modulator.frequency.value = freq * voice.modRatio;
@@ -1599,6 +1604,7 @@
     let releaseAt=end+(note.kitDelay?note.kitBeat+.03:.03);
     const pan=own(ctx.createStereoPanner());pan.pan.value=note.pan;
     filter.type='lowpass';filter.frequency.value=note.deepKick&&note.kind==='kick'?(note.mutedKick?160:note.foregroundKit?240:190):note.cutoff;filter.Q.value=note.deepKick&&note.kind==='kick'?-3.1:.5;
+    if(note.kind==='hat' && note.hatShade !== undefined) filter.frequency.value *= 1 + .02 * note.hatShade;
     if(note.snarePickup){filter.frequency.value=2200;filter.Q.value=-.5;}
     const peak=(note.forwardKick&&note.kind==='kick'?10**(4/20):1)*(note.kind==='kick'?(note.kitGroove?.112:note.kit808?.032:.028):note.kind==='snare'?.025:note.kind==='ride'?.035:.018)*note.velocity*(note.windowGain??1)*(note.accentGain??1);
     const shoulder=note.forwardKick&&note.kind==='kick'?{at:time+(note.foregroundKit?Math.min(.08,note.duration*.6):.05),level:peak*(note.foregroundKit?.72:.6)}:
@@ -1730,8 +1736,15 @@
         for(let crossing=0;crossing<8;crossing++){
           const tap=own(ctx.createDelay(1)),tone=own(ctx.createBiquadFilter()),wet=own(ctx.createGain()),level=.24*Math.pow(.38,crossing);
           tap.delayTime.value=seconds;tone.type='lowpass';tone.frequency.value=8000;tone.Q.value=.6;
-          wet.gain.setValueAtTime(level,time);wet.gain.setValueAtTime(level,releaseAt-.025);
-          wet.gain.linearRampToValueAtTime(.0001,releaseAt);
+          wet.gain.setValueAtTime(level,time);
+          if(note.hatResidue){
+            tone.frequency.setValueAtTime(8000,time);
+            tone.frequency.linearRampToValueAtTime(4500,releaseAt);
+            wet.gain.linearRampToValueAtTime(0,releaseAt);
+          }else{
+            wet.gain.setValueAtTime(level,releaseAt-.025);
+            wet.gain.linearRampToValueAtTime(.0001,releaseAt);
+          }
           kitGains.get(ctx).push({gain:wet.gain,time,peak:level,end:releaseAt,constant:true});
           previous.connect(tap);tap.connect(tone);tone.connect(wet);wet.connect(sides[crossing%2]);previous=tone;
         }
@@ -2122,7 +2135,7 @@
       offlineMaster.connect(offlineCtx.destination);
       initializeNoteDrift(offlineCtx, sessionSnapshot.seed);
       if(sessionSnapshot.modular&&sessionSnapshot.version>=39&&sessionSnapshot.version<=40)initializeDubRoom(offlineCtx,offlineReverb.buffer,0,exportDuration);
-      if(sessionSnapshot.modular&&[41,42,43,44,45,46,47,48,49,50,51,52,53,54,55].includes(sessionSnapshot.version))spatialStates.get(offlineCtx).referenceRoom={low:offlineReverbLP,until:0};
+      if(sessionSnapshot.modular&&[41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58].includes(sessionSnapshot.version))spatialStates.get(offlineCtx).referenceRoom={low:offlineReverbLP,until:0};
       const sendOutput = highpassOutput(offlineCtx, offlineSend, sessionSnapshot.highpass ? 60 : 0, ownHighpass);
       sendOutput.connect(offlinePreDelay);
       offlineResonators = createMovingResonators(offlineCtx, sendOutput, offlinePreDelay, exportDuration,
@@ -2290,7 +2303,10 @@
       }
     }
     function planEvent(event, time, version = currentVersion) {
-      const softBell = version >= 48 && version <= 55;
+      const hatShade = version >= 58 ? event.hatShade : undefined;
+      const hatResidue = version >= 58 && event.hatResidue === true;
+      const bellSwell = version >= 56 ? event.bellSwell : undefined;
+      const softBell = version >= 48 && version <= 58;
       const warmBell = softBell && version >= 49 && version !== 50;
       const gentleBell = version === 50;
       const deepKick = version >= 43;
@@ -2299,8 +2315,9 @@
       const mutedKick = version >= 46;
       const quietHats = version >= 52;
       const snarePickup = version >= 54 && event.snarePickup === true;
-      const organBloom = version >= 53 ? event.organBloom ?? 0 : 0;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55].includes(version);
+      const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
+      const fixedRoom = version >= 59;
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2311,10 +2328,10 @@
       const organHarmonics = [1, 0.45 + color() * 0.08, 0.24 + color() * 0.08,
         0.12 + color() * 0.06, 0.04 + color() * 0.025, 0.025 + color() * 0.015];
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
-      return { time, ending: false, ...(reference?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
+      return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
         if(version>=40||reference)note={...note,motion:event.spectralMotion};
         if(version>=39&&(note.kind==='voice-damp'||note.dub))return {...note,time};
-        if (note.kind === "kick" || note.kind === "hat" || note.kind === "snare" || note.kind === "ride" || (note.kind === "kit-stop" || note.kind === "kit-level")) return {...note,time,noiseSeed:event.seed,deepKick,forwardKick,foregroundKit,mutedKick,quietHats,snarePickup,kitDub:version>=39,kitPolish:version>=34,kitGroove:version>=32,kit808:version>=30,kitDelay:version>=28,kitBeat:60/(note.bpm??window.OpenModular.STEADY_KIT_BPM??90)};
+        if (note.kind === "kick" || note.kind === "hat" || note.kind === "snare" || note.kind === "ride" || (note.kind === "kit-stop" || note.kind === "kit-level")) return {...note,time,hatShade,hatResidue,noiseSeed:event.seed,deepKick,forwardKick,foregroundKit,mutedKick,quietHats,snarePickup,kitDub:version>=39,kitPolish:version>=34,kitGroove:version>=32,kit808:version>=30,kitDelay:version>=28,kitBeat:60/(note.bpm??window.OpenModular.STEADY_KIT_BPM??90)};
         if (note.kind === "granular") return { kind: "granular", time, duration: note.duration,
           grains: window.OpenModular.granularPlan(event.seed, note.sources.length),
           sources: note.sources.map(source => planEvent({ seed: source.seed, notes: [source.note] }, 0, 23).notes[0]) };
@@ -2402,6 +2419,7 @@
           planned.pan = Math.max(-.85, Math.min(.85, planned.pan * (1 + .35 * organBloom)));
           for (const key of ['start','peak','end']) planned.organFilter[key] *= 1 + .05 * organBloom;
         }
+        if (note.kind === 'bell' && bellSwell) planned.bellSwell = bellSwell;
         return planned;
       }) };
     }

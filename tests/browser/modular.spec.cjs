@@ -235,7 +235,10 @@ test('saved scores contain every voice, replay independently, and export real no
   expect(wav.toString('ascii', 0, 4)).toBe('RIFF');
   expect(wav.toString('ascii', 8, 12)).toBe('WAVE');
   expect(wav.readUInt32LE(24)).toBe(44100);
-  expect(wav.length).toBeGreaterThan(44100 * 4 * 20);
+  // This is a partial score captured when the second player enters. Its length varies.
+  const lastEnd = Math.max(...score.events.flatMap(e => e.notes.map(n => e.time + n.duration)));
+  expect(wav.readUInt32LE(40)).toBe(wav.length - 44);
+  expect((wav.length - 44) / 4).toBeGreaterThanOrEqual(Math.ceil((lastEnd + 2) * 44100));
   let energy = 0;
   for (let i = 44; i < wav.length; i += 128) energy += Math.abs(wav.readInt16LE(i));
   expect(energy).toBeGreaterThan(10000);
@@ -270,7 +273,7 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const scoreFile = await downloading;
   const scoreBytes = await fs.readFile(await scoreFile.path());
   const score = validateScore(JSON.parse(scoreBytes.toString('utf8')));
-  expect(score.version).toBe(55);
+  expect(score.version).toBe(61);
   expect(new Set(score.events.map(e => e.performer)).size).toBe(5);
   const kinds = new Set(score.events.flatMap(e => e.notes.map(n => n.kind)));
   expect(kinds.has('ride')).toBe(false);
@@ -775,7 +778,7 @@ test('native reference bell and organ motion exports reproducibly with complete 
  console.log('Reference WAV',{duration,peak,diff,endpoint});
 });
 
-for(const name of ['warm','foreground','muted-kick','climate','warm-arc','reference-voicing','gentle-bell','no-ride','bloom','pickup','hat-variation']) test(`native ${name} study bell and organ motion exports reproducibly with complete tails`,async({page})=>{
+for(const name of ['warm','foreground','muted-kick','climate','warm-arc','reference-voicing','gentle-bell','no-ride','bloom','pickup','hat-variation','bell-swell','rhythm-shift','residue','residue-short']) test(`native ${name} study bell and organ motion exports reproducibly with complete tails`,async({page})=>{
  test.setTimeout(240000);await open(page,'reference-native-export');
  const score=require(`../fixtures/${name}-score.cjs`)();if(name==='no-ride')score.version=52;
  const render=async()=>{await scoreControls(page);await page.locator('#loadScore').setInputFiles({name:'reference.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(score))});const download=page.waitForEvent('download');await page.locator('#exportScore').click();return fs.readFile(await(await download).path());};
