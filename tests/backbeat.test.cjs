@@ -38,6 +38,7 @@ for(const length of ['short','long']){
     assert.equal(isolated[0].softOpenToll,true);
     assert.equal(score.events.filter(x=>x.softOpenToll).length,isolated.length);
     assert.ok(isolated.every(x=>x.softOpenToll&&x.notes[0].kind==='bell'));
+    assert.ok(isolated.every(x=>x.tollVariation.stablePitch===true));
     assert.ok(isolated.every(x=>x.tollVariation.seed===isolated[0].tollVariation.seed));
     assert.equal(isolated[0].tollVariation.progress,0);
     assert.ok(isolated.every((x,i)=>x.tollVariation.progress<1&&(!i||x.tollVariation.progress>isolated[i-1].tollVariation.progress)));

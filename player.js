@@ -2427,15 +2427,16 @@
           // shares one timbre, with small changes between successive strikes.
           const sourceSeed=event.tollVariation?.seed ?? event.seed;
           const progress=event.tollVariation?.progress ?? 0;
+          const stablePitch=event.tollVariation?.stablePitch === true;
           const direction=mulberry32((sourceSeed ^ 0x544f4c4c) >>> 0)()<.5 ? -1 : 1;
           const drift=progress*direction;
           const original = planBell(note.freq, time, note.duration, note.volume,
             note.instability, note.tension, mulberry32(sourceSeed),
             mulberry32((event.seed ^ 0x57E2E0) >>> 0));
           planned.voices = original.voices.map(v => ({...v,
-            modRatio: v.modRatio + .035*drift,
+            modRatio: v.modRatio + (stablePitch ? 0 : .035*drift),
             modIndex: Math.min(2, v.modIndex * .65 * (1+.08*drift)),
-            frequency: note.freq + (v.frequency - note.freq) * .5 * (1+.1*drift)}));
+            frequency: stablePitch ? note.freq : note.freq + (v.frequency - note.freq) * .5 * (1+.1*drift)}));
           planned.totalAmp = original.totalAmp;
           planned.filterCutoff = Math.min(note.freq * 3 * (1+.06*drift), 4500);
           planned.filterQ = .35;

@@ -4195,7 +4195,7 @@
         w.tollAt ??= event.at;
         w.tollSeed ??= event.seed;
         event.softOpenToll = true;
-        event.tollVariation = {seed:w.tollSeed,progress:clamp((event.at-w.tollAt)/(resume-w.tollAt),0,1)};
+        event.tollVariation = {seed:w.tollSeed,progress:clamp((event.at-w.tollAt)/(resume-w.tollAt),0,1),stablePitch:true};
         const d = Math.min(6.5, Math.max(.65, resume-event.at-.24));
         n.duration = d;
         n.envelope = {shape:'chord-strike',attack:.005,decay:d-.005,body:.38,release:Math.min(.78,d*.28)};
@@ -4420,8 +4420,9 @@
         let tollVariation;
         if (source.tollVariation !== undefined) {
           const v=source.tollVariation;
-          if (!source.softOpenToll || !v || !seed(v.seed) || !number(v.progress,0,1)) fail();
-          tollVariation={seed:v.seed,progress:v.progress};
+          if (!source.softOpenToll || !v || !seed(v.seed) || !number(v.progress,0,1) ||
+              v.stablePitch !== undefined && v.stablePitch !== true) fail();
+          tollVariation={seed:v.seed,progress:v.progress,...(v.stablePitch ? {stablePitch:true} : {})};
         }
         const hat = input.version >= 58 && event.notes[0].kind === 'hat';
         if (input.version >= 58 && (hat ? !number(source.hatShade,-1,1) ||

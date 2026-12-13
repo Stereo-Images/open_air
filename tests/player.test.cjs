@@ -2389,13 +2389,16 @@ test('exposed Open bells share a softly evolving voice in live playback and expo
  const whole=core.validateScore(ensemble.snapshot(200));
  const exposed=whole.events.filter(e=>e.softOpenToll);
  assert.equal(exposed.length,8);
- for(const source of [exposed[0],exposed[Math.floor(exposed.length/2)],exposed.at(-1)]){
+ assert.ok(exposed.every(e=>e.tollVariation.stablePitch===true));
+ const legacy={...exposed.at(-1),tollVariation:{seed:exposed.at(-1).tollVariation.seed,progress:exposed.at(-1).tollVariation.progress}};
+ for(const source of [exposed[0],exposed[Math.floor(exposed.length/2)],exposed.at(-1),legacy]){
  const event={...source,time:1};
  const score={...whole,events:[event]},note=event.notes[0];
  assert.equal(core.validateScore(score).events[0].softOpenToll,true);
  assert.throws(()=>core.validateScore({...score,version:61}));
  assert.throws(()=>core.validateScore({...score,events:[{...event,softOpenToll:'yes'}]}));
  assert.throws(()=>core.validateScore({...score,events:[{...event,tollVariation:{seed:1,progress:2}}]}));
+ assert.throws(()=>core.validateScore({...score,events:[{...event,tollVariation:{...event.tollVariation,stablePitch:false}}]}));
  const live=modularAudioHarness(),offline=modularAudioHarness();
  const progress=event.tollVariation.progress;
  const drift=progress*(core.random((event.tollVariation.seed^0x544f4c4c)>>>0)()<.5?-1:1);
@@ -2411,13 +2414,14 @@ test('exposed Open bells share a softly evolving voice in live playback and expo
  assert.equal(carriers.length,original.voices.length);
  for(const [i,carrier] of carriers.entries()){
    const v=original.voices[i],amp=carrier.connections[0],filter=amp.connections[0];
-   assert.equal(carrier.frequency.value,note.freq+(v.frequency-note.freq)*.5*(1+.1*drift));
+   assert.equal(carrier.frequency.value,event.tollVariation.stablePitch ? note.freq : note.freq+(v.frequency-note.freq)*.5*(1+.1*drift));
+   assert.deepEqual(carrier.frequency.events,[]);
    assert.equal(filter.frequency.value,note.freq*3*(1+.06*drift));
    assert.equal(filter.Q.value,.35);
    assert.ok(amp.gain.events.some(p=>p[0]==='exp'&&Math.abs(p[2]-(1+.025+.003*progress))<1e-12));
    const mod=ctx.nodes.find(n=>n.kind==='gain'&&n.connections.includes(carrier.frequency));
    const oscillator=ctx.nodes.find(n=>n.kind==='oscillator'&&n.connections.includes(mod));
-   assert.equal(oscillator.frequency.value,note.freq*(v.modRatio+.035*drift));
+   assert.equal(oscillator.frequency.value,note.freq*(v.modRatio+(event.tollVariation.stablePitch ? 0 : .035*drift)));
    assert.deepEqual(mod.gain.events,[['set',note.freq*Math.min(2,v.modIndex*.65*(1+.08*drift)),1],['exp',note.freq*.01,1+note.duration*.3]]);
  }
  ctx.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
