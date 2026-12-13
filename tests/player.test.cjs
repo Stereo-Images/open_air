@@ -2490,3 +2490,31 @@ test('format 63 clears pitched dry and wet tails identically live and offline wh
  ctx.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
  live.sandbox.OpenModularAudio.stop();live.advance(.2);
 });
+
+
+test('format 64 retains the normal organ, quiet bell and bass signal chains live and offline with an uninterrupted room',async()=>{
+ const core=require('../modular-core'),e=new core.BassReturnStudyEnsemble({seed:42,tone:121,now:0});
+ for(let i=0;i<4;i++)e.join('w'+i,{seed:81+i*136,length:'short',now:0});
+ e.join('d',{seed:91,role:'drummer',level:1,length:'short',now:0});
+ for(let i=0;i<1000&&e.members.size;i++)e.plan(i/5);
+ const whole=core.validateScore(e.snapshot(200)),returned=whole.events.find(e=>e.bassReturn),start=e.drumWindows.at(-1).bassBreak.start-e.events[0].at;
+ const examples=['organ','bell'].map(kind=>whole.events.find(e=>e.notes[0].kind===kind&&e.time>=start));examples.push(returned);
+ const score={...whole,events:examples.map((e,i)=>({...e,time:i+1}))};
+ const legacy={...score,version:61,events:score.events.map(({bassReturn,...e})=>e)};
+ const live=modularAudioHarness(),offline=modularAudioHarness(),prior=modularAudioHarness();
+ await live.sandbox.OpenModularAudio.start(42,64);
+ for(const event of score.events){live.contexts[0].currentTime=event.time;live.sandbox.OpenModular.clock=()=>event.time;
+  assert.ok(live.sandbox.OpenModularAudio.schedule({...event,at:2.5+event.time}));}
+ const pending=offline.sandbox.OpenModularAudio.export(score),oldPending=prior.sandbox.OpenModularAudio.export(legacy);
+ for(const ctx of [offline.contexts[0],prior.contexts[0]])for(const boundary of ctx.suspensions){ctx.currentTime=boundary.time;boundary.resolve();await new Promise(resolve=>setImmediate(resolve));}
+ assert.deepEqual(voiceControls(live.contexts[0],2.5),voiceControls(offline.contexts[0]));
+ assert.deepEqual(voiceControls(offline.contexts[0]),voiceControls(prior.contexts[0]));
+ for(const ctx of [live.contexts[0],offline.contexts[0],prior.contexts[0]]){
+  const room=ctx.nodes.find(n=>n.kind==='convolver'),low=room.connections.find(n=>n.type==='lowpass');
+  assert.equal(low.frequency.value,4200);assert.equal(low.frequency.events.length,0);
+  const wet=low.connections[0].connections[0];
+  assert.equal(wet.kind,'gain');assert.ok(wet.gain.value>0);assert.deepEqual(wet.gain.events,[],'the shared organ room is never ducked');
+ }
+ for(const ctx of [offline.contexts[0],prior.contexts[0]])ctx.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));
+ await Promise.all([pending,oldPending]);live.sandbox.OpenModularAudio.stop();live.advance(.2);
+});
