@@ -635,6 +635,7 @@
       // Schedule the whole performance ahead of the current render quantum.
       const origin = audioContext.currentTime + 0.05;
       initializeNoteDrift(audioContext, seed);
+      if(version===63)initializePitchedBus(audioContext,masterInput,reverbReturn);
       if(version>=39&&version<=40)initializeDubRoom(audioContext,reverbNode.buffer,origin);
       if([41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58].includes(version))spatialStates.get(audioContext).referenceRoom={low:reverbLP,until:origin};
       const sendOutput = highpassOutput(audioContext, reverbSend, highpass ? 60 : 0, ownHighpass);
@@ -1886,7 +1887,30 @@
     }
   }
 
+  function initializePitchedBus(ctx, master, wetReturn) {
+    const state = spatialStates.get(ctx), dry = ctx.createGain();
+    dry.gain.value = 1;
+    dry.connect(master);
+    state.nodes.push(dry);
+    state.pitchedBus = {dry,wet:wetReturn};
+  }
+  function schedulePitchRest(ctx, note, time) {
+    const bank = spatialStates.get(ctx).pitchedBus;
+    if (!bank) return;
+    const bare = time+note.fade, resume = time+note.duration;
+    for (const [node,level,recovery] of [[bank.dry,1,.02],[bank.wet,REVERB_RETURN_LEVEL,note.fade/4]]) {
+      // First bar: natural decay. Second: gently clear the remaining long
+      // room tail. Keep drum buses and their independent echoes untouched.
+      node.gain.setValueAtTime(level,time);
+      node.gain.setValueAtTime(level,time+note.fade/2);
+      node.gain.exponentialRampToValueAtTime(level*.0001,bare-.02);
+      node.gain.linearRampToValueAtTime(0,bare);
+      node.gain.setValueAtTime(0,resume-.02);
+      node.gain.linearRampToValueAtTime(level,resume-.02+recovery);
+    }
+  }
   function renderGroup(ctx, master, wetSend, group, origin) {
+    const pitched = spatialStates.get(ctx)?.pitchedBus?.dry ?? master;
     if(group.spectralMotion){
       const bank=spatialStates.get(ctx).referenceRoom;
       bank.until=Math.max(bank.until,...group.notes.map(n=>origin+n.time+n.duration+window.OpenModular.TAIL));
@@ -1896,18 +1920,19 @@
       const time = origin + note.time;
       if(note.motion&&spatialStates.get(ctx).dubRoom)for(const bank of spatialStates.get(ctx).dubRoom.banks.values())
         automateRoomMotion(bank,note.motion,time);
-      if(note.kind==='voice-damp')scheduleDubDamp(ctx,note,time);
+      if(note.kind==='pitch-rest')schedulePitchRest(ctx,note,time);
+      else if(note.kind==='voice-damp')scheduleDubDamp(ctx,note,time);
       else if(note.dub)scheduleDubTone(ctx,master,note,time);
       else if (note.kind === "kick" || note.kind === "hat" || note.kind === "snare" || note.kind === "ride" || (note.kind === "kit-stop" || note.kind === "kit-level")) {
         scheduleKit(ctx, master, note, time);
       } else if (note.kind === "bell") {
-        scheduleNote(ctx, master, wetSend, note.freq, time, note.duration, note.volume, 0, 0, note);
+        scheduleNote(ctx, pitched, wetSend, note.freq, time, note.duration, note.volume, 0, 0, note);
       } else if (note.kind === "organ") {
-        scheduleModularOrgan(ctx, master, wetSend, note, time);
+        scheduleModularOrgan(ctx, pitched, wetSend, note, time);
       } else if (note.kind === "granular") {
-        scheduleGranularCloud(ctx, master, wetSend, note, time);
+        scheduleGranularCloud(ctx, pitched, wetSend, note, time);
       } else {
-        scheduleBassVoice(ctx, master, wetSend, note.freq, time, note.duration, note.volume, rand, note);
+        scheduleBassVoice(ctx, pitched, wetSend, note.freq, time, note.duration, note.volume, rand, note);
       }
     }
   }
@@ -2134,6 +2159,7 @@
       if (sessionSnapshot.highpass) masterInput.connect(offlineMaster);
       offlineMaster.connect(offlineCtx.destination);
       initializeNoteDrift(offlineCtx, sessionSnapshot.seed);
+      if(sessionSnapshot.modular&&sessionSnapshot.version===63)initializePitchedBus(offlineCtx,masterInput,offlineReturn);
       if(sessionSnapshot.modular&&sessionSnapshot.version>=39&&sessionSnapshot.version<=40)initializeDubRoom(offlineCtx,offlineReverb.buffer,0,exportDuration);
       if(sessionSnapshot.modular&&[41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58].includes(sessionSnapshot.version))spatialStates.get(offlineCtx).referenceRoom={low:offlineReverbLP,until:0};
       const sendOutput = highpassOutput(offlineCtx, offlineSend, sessionSnapshot.highpass ? 60 : 0, ownHighpass);
@@ -2318,7 +2344,7 @@
       const snarePickup = version >= 54 && event.snarePickup === true;
       const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
       const fixedRoom = version >= 59;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62].includes(version);
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2330,6 +2356,7 @@
         0.12 + color() * 0.06, 0.04 + color() * 0.025, 0.025 + color() * 0.015];
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
       return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
+        if(note.kind==='pitch-rest')return {...note,time};
         if(version>=40||reference)note={...note,motion:event.spectralMotion};
         if(version>=39&&(note.kind==='voice-damp'||note.dub))return {...note,time};
         if (note.kind === "kick" || note.kind === "hat" || note.kind === "snare" || note.kind === "ride" || (note.kind === "kit-stop" || note.kind === "kit-level")) return {...note,time,hatShade,hatResidue,noiseSeed:event.seed,deepKick,forwardKick,foregroundKit,mutedKick,quietHats,snarePickup,kitDub:version>=39,kitPolish:version>=34,kitGroove:version>=32,kit808:version>=30,kitDelay:version>=28,kitBeat:60/(note.bpm??window.OpenModular.STEADY_KIT_BPM??90)};
@@ -2599,5 +2626,6 @@
 
 })();
 // --- END OF SCRIPT ---
+
 
 

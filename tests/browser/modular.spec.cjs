@@ -273,24 +273,27 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const scoreFile = await downloading;
   const scoreBytes = await fs.readFile(await scoreFile.path());
   const score = validateScore(JSON.parse(scoreBytes.toString('utf8')));
-  expect(score.version).toBe(62);
+  expect(score.version).toBe(63);
   expect(new Set(score.events.map(e => e.performer)).size).toBe(5);
   const kinds = new Set(score.events.flatMap(e => e.notes.map(n => n.kind)));
   expect(kinds.has('ride')).toBe(false);
   for (const kind of ['bell', 'organ', 'bass', 'kick', 'hat']) expect(kinds.has(kind)).toBe(true);
-  for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'ride', 'kit-stop', 'kit-level']).toContain(kind);
+  for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'ride', 'kit-stop', 'kit-level', 'pitch-rest']).toContain(kind);
   // The final figure leaves a breath while the accompaniment finishes its hold.
   expect(Math.max(...score.events.map(e => e.time + e.notes[0].duration))).toBeGreaterThanOrEqual(100);
   const bells = score.events.filter(e => e.notes[0].kind === 'bell');
-  const tolls = bells.filter(e => e.softOpenToll);
-  expect(tolls.length).toBeGreaterThan(1);
-  expect(new Set(tolls.map(e => e.notes[0].freq)).size).toBe(1);
-  expect(tolls.every(e => e.tollVariation?.stablePitch === true)).toBe(true);
-  let last, repeated = 0;
+  const rest = score.events.find(e => e.notes[0].kind === 'pitch-rest');
+  expect(rest).toBeTruthy();
+  const resume = rest.time + rest.notes[0].duration;
+  const beat = rest.notes[0].duration / 32;
+  expect(score.events.filter(e => e.notes[0].freq && e.time >= rest.time - 1e-7 && e.time < resume - 1e-7)).toEqual([]);
+  expect(score.events.some(e => e.notes[0].kind === 'organ' && Math.abs(e.time - resume) < 1e-7)).toBe(true);
+  expect(bells.some(e => Math.abs(e.time - resume - beat) < 1e-7)).toBe(true);
+  expect(bells.some(e => e.softOpenToll)).toBe(false);
+  let last, previousTime = -1, repeated = 0;
   for (const event of bells) {
-    // The exposed transition deliberately repeats one note. Keep the
-    // four-repeat limit on the moving melody on either side of that passage.
-    if (event.softOpenToll) { last = undefined; repeated = 0; continue; }
+    if (event.time >= resume && previousTime < rest.time) { last = undefined; repeated = 0; }
+    previousTime = event.time;
     const f = event.notes[0].freq;
     repeated = f === last ? repeated + 1 : 1; last = f;
     expect(repeated).toBeLessThanOrEqual(4);

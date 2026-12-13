@@ -24,7 +24,7 @@ Use the same desktop browser, profile, and site for all windows. Root tuning is 
 
 ## Opening phrases
 
-New performances use **score format 62**. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
+New performances use **score format 63**. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
 
 Each Long opening takes six to twelve gestures from the earlier four-part bell and organ generator. The ensemble seed determines the melodic line, supporting harmony and intervals between attacks. A separate draw can thin one later gesture to bell and organ alone. Some phrases finish before that happens.
 
@@ -72,11 +72,15 @@ The hats lead the groove after the tempo change. A moving pair of accents crosse
 
 Short borrows time from the open space following the groove to fit the backbeat within its original duration. Long develops it across the second groove. The new rhythm uses the existing dry kit and softened snare sound. Earlier score files keep their own patterns.
 
-## An exposed bell passage
+## A percussion clearing during the turn
 
-With a drummer, the exposed bells accompany the whole sixteen-bar tempo transition in both Short and Long. New organ and bass attacks stop two bars before the ramp, allowing the previous chord to decay. From the final lead-in bar, the first generated bell supplies one fixed pitch for every strike in the passage. The original attack times remain, but the melody pauses audibly on that repeated note while the kick slows and the hats accelerate underneath. Supporting voices and the continuing melody resume at their next generated entry after the ramp. The number of bells follows the generated rhythm: the four-player Luminous Seed 42 performance has eight in each length. Every ordinary performance chooses its own first bell pitch; no seed has a special arrangement.
+In both Short and Long, the last eight bars of the sixteen-bar linear tempo transition open into percussion alone. New bell, organ and bass attacks stop. Their dry sound and reverb decay naturally through the first bar; the remaining tails taper through the second bar, leaving six bars of exposed drums. Drum sound and hat echoes have independent paths and continue throughout.
 
-These bells start from the original Open synthesis, with its two or three sine carriers, seeded FM ratios, and exponential amplitude and modulation decay. All carriers are locked to the written note with no detuning or pitch drift. FM ratios stay fixed across the passage. The first strike takes 25 ms to reach its peak, and both modulation depth and filter resonance are reduced. A shared seed keeps the timbre related; only modulation depth, brightness and attack change by small amounts between strikes. The low-pass follows each pitch at about three times the fundamental. The normal 2:1 profile and the ongoing harmony return together. Earlier saved exposed-bell scores retain their original tuning. The timing follows the groove in each performance. Without a drummer the melody continues uninterrupted.
+Small seeded velocity contours and hat-decay changes breathe across two-bar phrases. Quiet offbeat snare pickups anticipate the new groove, including a restrained pair in the final bar. Kick and hat attack times still follow the same linear rate curves: the kick slows to half speed while the hats double. The harmonic clock continues silently underneath.
+
+At the end of the turn, the current organ chord and bass return on the downbeat. The bell enters one beat later. The ensemble then resumes its generated block rhythm. This is ordinary behavior across seeds and routes, including Luminous Seed 42, with no special arrangement for that seed. Without a drummer the pitched ensemble continues uninterrupted. Smaller groups retain their existing instrumentation.
+
+Format 63 stores a `pitch-rest` control so live playback, replay and export share the same dry and wet tail contour. Earlier format 62 scores retain their exposed bell passage, including their saved tuning and timbral variation.
 
 ## Percussion ending and subtle hat shading
 
@@ -98,7 +102,7 @@ The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its uppe
 
 Eight alternating hat echoes retain their dotted-eighth timing and 38% feedback-equivalent decay. They branch before the new dry gains, making the immediate hits more prominent relative to their echoes. The drummer's **0–100%** level controls the whole kit and echoes together over a **20 ms** ramp. Without a drummer, the pitched ensemble continues alone.
 
-Formats 59–62 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
+Formats 59–63 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
 
 Dry hats retain the slow 40–80 second drift around 10 kHz with Q 0.65.
 

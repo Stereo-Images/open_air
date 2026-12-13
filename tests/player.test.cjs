@@ -2455,3 +2455,38 @@ for(const version of [59,60,61,62]) test('format '+version+' renders the same op
  live.sandbox.OpenModularAudio.stop();live.advance(.2);
 });
 
+
+test('format 63 clears pitched dry and wet tails identically live and offline while drums bypass the clearing',async()=>{
+ const core=require('../modular-core'),e=new core.ClearingStudyEnsemble({seed:42,tone:121,now:0});
+ for(let i=0;i<4;i++)e.join('w'+i,{seed:81+i*136,length:'short',now:0});
+ e.join('d',{seed:91,role:'drummer',level:1,length:'short',now:0});
+ for(let i=0;i<1000&&e.members.size;i++)e.plan(i/5);
+ const whole=core.validateScore(e.snapshot(200));
+ const rest={...whole.events.find(e=>e.notes[0].kind==='pitch-rest'),time:2};
+ const bell={...whole.events.find(e=>e.notes[0].kind==='bell'),time:.5};
+ const hat={...whole.events.find(e=>e.notes[0].kind==='hat'),time:1};
+ const score={...whole,events:[bell,hat,rest]},live=modularAudioHarness(),offline=modularAudioHarness();
+ await live.sandbox.OpenModularAudio.start(42,63);
+ for(const event of score.events){live.contexts[0].currentTime=event.time;live.sandbox.OpenModular.clock=()=>event.time;
+  assert.ok(live.sandbox.OpenModularAudio.schedule({...event,at:2.5+event.time}));}
+ const pending=offline.sandbox.OpenModularAudio.export(score),ctx=offline.contexts[0];
+ for(const boundary of ctx.suspensions){ctx.currentTime=boundary.time;boundary.resolve();await new Promise(resolve=>setImmediate(resolve));}
+ const banks=c=>c.nodes.filter(n=>n.kind==='gain'&&n.gain.events.some(e=>e[0]==='set'&&e[1]===0&&e[2]>2+rest.notes[0].duration-.021));
+ const gains=banks(ctx),liveGains=banks(live.contexts[0]);
+ assert.equal(gains.length,2);assert.equal(liveGains.length,2);
+ const normalize=(nodes,offset)=>nodes.map(n=>n.gain.events.map(e=>e.map((v,i)=>typeof v==='number'?Math.round((v-(i===2?offset:0))*1e8)/1e8:v)));
+ assert.deepEqual(normalize(liveGains,2.5),normalize(gains,0));
+ const bare=2+rest.notes[0].fade,resume=2+rest.notes[0].duration;
+ for(const gain of gains){
+  assert.ok(gain.gain.events.some(p=>p[0]==='ramp'&&p[1]===0&&p[2]===bare));
+  assert.ok(gain.gain.events.some(p=>p[0]==='set'&&p[1]===0&&p[2]===resume-.02));
+  assert.ok(!gain.gain.events.some(p=>p[2]>bare&&p[2]<resume-.02));
+ }
+ function reaches(start,target){const seen=new Set(),todo=[start];while(todo.length){const n=todo.pop();if(n===target)return true;if(seen.has(n))continue;seen.add(n);todo.push(...(n.connections??[]));}return false;}
+ const hats=ctx.nodes.filter(n=>n.kind==='bufferSource'&&n.startTime===1);
+ assert.ok(hats.length);assert.ok(hats.every(n=>gains.every(g=>!reaches(n,g))));
+ const bells=ctx.nodes.filter(n=>n.kind==='oscillator'&&n.startTime===.5);
+ assert.ok(bells.some(n=>gains.some(g=>reaches(n,g))));
+ ctx.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
+ live.sandbox.OpenModularAudio.stop();live.advance(.2);
+});

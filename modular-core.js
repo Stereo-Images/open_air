@@ -3,7 +3,7 @@
  * This has its own score version and does not change solo engines 1 or 3. */
 (function(root) {
   "use strict";
-  const VERSION = 62;
+  const VERSION = 63;
   const BELL_PROFILES = Object.freeze([
     { ratio: 2.00, index: 0.85, cutoff: 4.8, spread: 1.2, balance: 0.72 },
     { ratio: 2.73, index: 1.15, cutoff: 4.2, spread: 2.4, balance: 0.62 },
@@ -4343,6 +4343,68 @@
     snapshot(now) { return {...super.snapshot(now),version:62}; }
   }
 
+  // Keep format 62 replayable. New performances expose the kit for the final
+  // eight bars of the linear turn, while the harmonic clock keeps running.
+  class ClearingStudyEnsemble extends BackbeatStudyEnsemble {
+    startFormWindow(cue, section, deadline) {
+      super.startFormWindow(cue, section, deadline);
+      const w = this.drumWindow;
+      if (!w?.bellPassage || w.clearing) return;
+      const beat = 60 / w.bpm, resume = w.bellPassage.resume;
+      w.clearing = {start:resume-32*beat, resume, beat};
+    }
+    makeBlock(at) {
+      const events = super.makeBlock(at), c = this.drumWindow?.clearing;
+      if (!this.drummer || !c || at < c.start-1e-7) return events;
+      if (!c.returned && at <= c.resume+1e-7 && this.nextAt > c.resume+1e-7) {
+        c.returned = true;
+        // Use the chord and melody that are already in progress. Their next
+        // ordinary block keeps its original clock; no seed-specific reprise.
+        for (const event of events) {
+          event.at = c.resume + (event.notes[0].kind === 'bell' ? c.beat : 0);
+          delete event.bellSwell;
+        }
+        return events;
+      }
+      // Protect the returning bell from an immediately adjacent fresh strike.
+      return events.filter(e => e.at >= c.resume + c.beat + .6 - 1e-7);
+    }
+    plan(now) {
+      // Bypass format 62's fixed-note tolls, retaining its post-turn groove.
+      return PulseStudyEnsemble.prototype.plan.call(this, now);
+    }
+    planDrumBar(w) {
+      const first = this.kitPending.length;
+      super.planDrumBar(w);
+      const plan = w.barPlans.at(-1), index = plan.rampBar;
+      if (index === undefined || index < 8 || index > 15) return;
+      const beat = 60 / w.bpm, bar = 4 * beat;
+      if (index === 8) this.kitPending.push({id:++this.kitSequence,at:plan.at,
+        seed:0,performer:this.drummer.id,notes:[{kind:'pitch-rest',duration:8*bar,fade:2*bar}]});
+      const rng = random(this.seed ^ 0x434c4541 ^ Math.imul(index+1,0x50414952));
+      // Small two-bar breaths in touch and hat decay. Attack times stay on
+      // the analytical linear-rate curves, including the accelerating hats.
+      for (const event of this.kitPending.slice(first)) {
+        const n = event.notes[0];
+        if (!['kick','hat'].includes(n.kind)) continue;
+        const phase = (event.at-plan.at)/bar;
+        const contour = Math.sin(Math.PI*(phase+(index%2)));
+        n.velocity = clamp(n.velocity*(.96+.055*contour+.025*rng()),.15,1);
+        if (n.kind === 'hat') n.duration = clamp(n.duration*(1+.06*contour),.005,.5);
+      }
+      // Quiet anticipations point toward the new backbeat, leaving the final
+      // downbeat free for the organ. No fill or cymbal crash is needed.
+      const steps = index === 15 ? [2.75,3.5] : index%2 ? [3.5] : index===10 || index===14 ? [1.75] : [];
+      for (const step of steps) this.kitPending.push({id:++this.kitSequence,
+        at:plan.at+step*beat,seed:Math.floor(rng()*4294967296),performer:this.drummer.id,snarePickup:true,
+        notes:[{kind:'snare',bpm:w.bpm,duration:.10,velocity:.16+.025*rng(),
+          open:false,choke:.012,pan:0,cutoff:4500,windowGain:.5}]});
+      this.kitPending.sort((a,b)=>a.at-b.at||a.id-b.id);
+    }
+    exportRecipe() { return {...super.exportRecipe(),planner:'clearing-study'}; }
+    snapshot(now) { return {...super.snapshot(now),version:63}; }
+  }
+
   class GranularLeadOrganEnsemble extends ScaleLeadOrganEnsemble {
     constructor(options) {
       super(options);
@@ -4407,12 +4469,12 @@
     return Math.min(full, Math.max(minimumFrames, last + 1 + Math.ceil(sampleRate * 2)));
   }
   function validateScore(input) { return validateScoreInternal(input); }
-  function validateScoreInternal(input, modernKit = false, warmBed = false) {
+  function validateScoreInternal(input, modernKit = false, warmBed = false, clearing = false) {
     const fail = () => { throw Error("This is not a supported Open Modular score."); };
     const number = (n, min, max) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
     const seed = n => number(n, 0, 4294967295) && Number.isInteger(n);
-    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62].includes(input?.version)) {
-      const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version >= 45, input.version === 48);
+    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63].includes(input?.version)) {
+      const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version >= 45, input.version === 48, input.version === 63);
       if (input.version >= 51 && clean.events.some(event => event.notes.some(note => note.kind === 'ride'))) fail();
       return { ...clean, version: input.version, events: clean.events.map((event, index) => {
         const m = input.events[index].spectralMotion;
@@ -4467,6 +4529,10 @@
       if (attacks.length >= (input.version >= 31 ? modernKit ? 480 : 360 : input.version >= 18 ? 300 : input.version >= 4 ? MAX_ATTACKS : input.version === 3 ? 64 : 15)) fail();
       attacks.push(e.time);
       const notes = e.notes.map((n, j) => {
+        if (clearing && n?.kind === 'pitch-rest') {
+          if (e.notes.length !== 1 || !number(n.duration,14,18) || n.fade !== n.duration/4) fail();
+          return {kind:'pitch-rest',duration:n.duration,fade:n.fade};
+        }
         if(input.version>=39&&n?.kind==='voice-damp'){
           if(e.notes.length!==1||!number(n.duration,1.5,2.2)||n.cutoff!==280||!Array.isArray(n.targets)||
             !n.targets.length||n.targets.length>8||n.targets.some(id=>typeof id!=='string'||!/^v\d{1,6}$/.test(id)))fail();
@@ -4673,7 +4739,7 @@
       ...(input.version>=39?{masterBpm:input.masterBpm}:{}),events };
   }
   const api = { VERSION, BELL_PROFILES, MAX_MEMBERS, MAX_UPPER_VOICES, MAX_BELL_ATTACKS, BELL_FLOOR, BELL_CEILING, BASS_FLOOR, BASS_CEILING, bassFloor, validTone, SCORE_SECONDS, MIN_BPM, MAX_BPM, MAX_ATTACKS, MAX_EVENTS, TAIL, roomSeconds, roomProfile, CHORDS, BASS_FAMILIES, ALIGNMENT_WINDOW, ALIGNMENT_RELEASE, ALIGNMENT_COOLDOWN, ENVELOPE_CONTRAST_WINDOW, clock, random, bellEnvelope,
-    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, BackbeatStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
+    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, BackbeatStudyEnsemble, ClearingStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OpenModular = api;
 })(globalThis);
