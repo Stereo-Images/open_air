@@ -281,8 +281,16 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'ride', 'kit-stop', 'kit-level']).toContain(kind);
   // The final figure leaves a breath while the accompaniment finishes its hold.
   expect(Math.max(...score.events.map(e => e.time + e.notes[0].duration))).toBeGreaterThanOrEqual(100);
+  const bells = score.events.filter(e => e.notes[0].kind === 'bell');
+  const tolls = bells.filter(e => e.softOpenToll);
+  expect(tolls.length).toBeGreaterThan(1);
+  expect(new Set(tolls.map(e => e.notes[0].freq)).size).toBe(1);
+  expect(tolls.every(e => e.tollVariation?.stablePitch === true)).toBe(true);
   let last, repeated = 0;
-  for (const event of score.events.filter(e => e.notes[0].kind === 'bell')) {
+  for (const event of bells) {
+    // The exposed transition deliberately repeats one note. Keep the
+    // four-repeat limit on the moving melody on either side of that passage.
+    if (event.softOpenToll) { last = undefined; repeated = 0; continue; }
     const f = event.notes[0].freq;
     repeated = f === last ? repeated + 1 : 1; last = f;
     expect(repeated).toBeLessThanOrEqual(4);
@@ -874,3 +882,4 @@ test('native muted kick reduces sustained body while retaining attack contrast a
  console.log('Muted kick comparison',{rendered,bodyChangeDb,contrastChangeDb});
  expect(bodyChangeDb).toBeLessThan(-4);expect(bodyChangeDb).toBeGreaterThan(-16);expect(contrastChangeDb).toBeGreaterThan(2);
 });
+
