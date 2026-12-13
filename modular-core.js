@@ -4170,6 +4170,40 @@
       w.end = Math.min(deadline - 1, w.nominalEnd + 5);
       w.bars = Math.ceil((w.end - w.start) / bar);
     }
+    plan(now) {
+      const result = super.plan(now);
+      const w = this.drumWindow;
+      if (!this.drummer || !w || w.backbeatStart === undefined || w.stopped) return result;
+      const bar = 240 / w.bpm;
+      const base = w.start + w.backbeatStart * bar;
+      const drop = base + (this.form.short ? 9 : 10.5) * bar;
+      const strike = base + 12 * bar;
+      const resume = base + 16 * bar;
+      // Keep generating the underlying harmony and its drum cues. Only mute
+      // new pitched attacks, so the existing room can decay across the gap.
+      const removed = new Set();
+      for (const event of result.events) {
+        const n = event.notes[0];
+        if (!n.freq || event.at < drop - 1e-7 || event.at >= resume - 1e-7) continue;
+        if (n.kind !== 'bell' || event.at < strike - 1e-7 || w.tollAt !== undefined) {
+          removed.add(event);
+          continue;
+        }
+        w.tollAt = event.at;
+        const d = Math.min(6.5, Math.max(.65, resume-event.at-.24));
+        n.duration = d;
+        n.envelope = {shape:'chord-strike',attack:.005,decay:d-.005,body:.38,release:Math.min(.78,d*.28)};
+        n.production = {...n.production,bellProfile:1,roomSend:.58};
+        n.fmEnvelope = [{time:0,level:1.55},{time:d*.1,level:.82},
+          {time:d*.5,level:.23},{time:d,level:.06}];
+        delete event.bellSwell;
+      }
+      if (removed.size) {
+        result.events=result.events.filter(e=>!removed.has(e));
+        this.events=this.events.filter(e=>!removed.has(e));
+      }
+      return result;
+    }
     articulateHats(hits, plan, w, index, swing) {
       // A pair shares an accent shape. The second bar answers in a different
       // register of the hat, leaving room around the snare and its pickups.
