@@ -3,7 +3,7 @@
  * This has its own score version and does not change solo engines 1 or 3. */
 (function(root) {
   "use strict";
-  const VERSION = 59;
+  const VERSION = 60;
   const BELL_PROFILES = Object.freeze([
     { ratio: 2.00, index: 0.85, cutoff: 4.8, spread: 1.2, balance: 0.72 },
     { ratio: 2.73, index: 1.15, cutoff: 4.2, spread: 2.4, balance: 0.62 },
@@ -3973,6 +3973,7 @@
     snapshot(now) { return {...super.snapshot(now),version:58}; }
   }
 
+  // Historical format 59 only.
   // An independent phrase clock before the study's metered sections.
   // Columns are seconds, melody, supporting pitches, bass root and harmony.
   // Pitches are semitone offsets from the dial, including the octave.
@@ -4003,10 +4004,11 @@
   }
 
   class OpeningStudyEnsemble extends ResidueStudyEnsemble {
+    composeOpening() { return openingPhrase(this.seed, this.tone, this.form.short); }
     makeBlock(at) {
       if (!this.members.size) return [];
       this.ensureForm();
-      this.phrase ??= openingPhrase(this.seed, this.tone, this.form.short);
+      this.phrase ??= this.composeOpening();
       const row = this.phrase[this.blockIndex];
       if (!row) {
         const events = super.makeBlock(at);
@@ -4037,8 +4039,8 @@
         brightness:note.production.brightness, bassFrequency:bass ?? null});
       this.melodyHistory.push(row.lead);
       this.repeatCount = 1;
-      if (row.root === null) {
-        // The exposed sixth replaces the first sweep. Restart only the grid;
+      if (this.blockIndex === this.phrase.length) {
+        // Finish the free phrase before restarting the grid;
         // the later backbeat passage and percussion use the normal study clock.
         this.swellPassages = new Map([[0,{start:at,end:this.nextAt}]]);
         this.beatGrids.push({at:this.nextAt,bpm:this.kitBpm});
@@ -4048,6 +4050,44 @@
     }
     exportRecipe() { return {...super.exportRecipe(), planner:'opening-study'}; }
     snapshot(now) { return {...super.snapshot(now),version:59}; }
+  }
+
+  // Generate a full four-part score independently of the number of windows.
+  // The live ensemble distributes the parts and assigns the actual timbres.
+  // A separate planner keeps these draws out of the subsequent study streams.
+  function generateOpening(seed, tone, short) {
+    const source = new ScaleLeadOrganEnsemble({seed, tone, now:0});
+    for (let i=0; i<4; i++) source.join('part'+i, {seed:i, length:'long', now:0});
+    const length = 6 + Math.floor(random(seed ^ 0x50485241)() * 7);
+    const exposed = 6 + Math.floor(random(seed ^ 0x534F4C4F)() * 6);
+    source.blockVoiceLimit = () => source.blockIndex === exposed ? 2 : 4;
+    const semi = n => Math.round(12 * Math.log2(n.freq / tone));
+    const rows = [];
+    for (let i=0; i<length; i++) {
+      const block = source.makeBlock(source.nextAt);
+      const notes = block.map(e=>e.notes[0]);
+      const bell = notes.find(n=>n.kind==='bell');
+      const bass = notes.find(n=>n.kind==='bass');
+      const support = notes.filter(n=>n.kind==='organ').map(semi).sort((a,b)=>a-b);
+      rows.push({duration:bell.duration, lead:semi(bell), support,
+        root:bass ? pc(semi(bass)) : null, name:block[0].harmony});
+    }
+    // Reserve room for the first groove and the shortest legal envelope.
+    if (short) {
+      let total = 0;
+      for (const row of rows) {
+        row.duration = Math.max(.8, row.duration * .4);
+        total += row.duration;
+      }
+      while (total > 17) total -= rows.pop().duration;
+    }
+    return rows;
+  }
+
+  class FreeStudyEnsemble extends OpeningStudyEnsemble {
+    composeOpening() { return generateOpening(this.seed, this.tone, this.form.short); }
+    exportRecipe() { return {...super.exportRecipe(), planner:'free-study'}; }
+    snapshot(now) { return {...super.snapshot(now),version:60}; }
   }
 
   class GranularLeadOrganEnsemble extends ScaleLeadOrganEnsemble {
@@ -4118,7 +4158,7 @@
     const fail = () => { throw Error("This is not a supported Open Modular score."); };
     const number = (n, min, max) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
     const seed = n => number(n, 0, 4294967295) && Number.isInteger(n);
-    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59].includes(input?.version)) {
+    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60].includes(input?.version)) {
       const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version >= 45, input.version === 48);
       if (input.version >= 51 && clean.events.some(event => event.notes.some(note => note.kind === 'ride'))) fail();
       return { ...clean, version: input.version, events: clean.events.map((event, index) => {
@@ -4371,7 +4411,7 @@
       ...(input.version>=39?{masterBpm:input.masterBpm}:{}),events };
   }
   const api = { VERSION, BELL_PROFILES, MAX_MEMBERS, MAX_UPPER_VOICES, MAX_BELL_ATTACKS, BELL_FLOOR, BELL_CEILING, BASS_FLOOR, BASS_CEILING, bassFloor, validTone, SCORE_SECONDS, MIN_BPM, MAX_BPM, MAX_ATTACKS, MAX_EVENTS, TAIL, roomSeconds, roomProfile, CHORDS, BASS_FAMILIES, ALIGNMENT_WINDOW, ALIGNMENT_RELEASE, ALIGNMENT_COOLDOWN, ENVELOPE_CONTRAST_WINDOW, clock, random, bellEnvelope,
-    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
+    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OpenModular = api;
 })(globalThis);

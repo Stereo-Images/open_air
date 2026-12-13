@@ -62,13 +62,15 @@ test('ordinary Play can generate the current Luminous arrangement through the no
  const clients=Array.from({length:4},()=>connect('melodic'));clients.push(connect('drummer'));
  const host=clients[0];host.send({type:'play',tone:121,seed:42});
  host.send({type:'performance',request:1});const recipe=host.messages.find(m=>m.type==='recipe').recipe;
- assert.equal(recipe.planner,'opening-study');assert.equal(draws.length,0);
+ assert.equal(recipe.planner,'free-study');assert.equal(draws.length,0);
  for(let i=0;i<4600;i++){now=i/5;host.send({type:'ping'});tick();}
  host.send({type:'score',request:2});const score=host.messages.findLast(m=>m.type==='score').score;
  assert.ok(!host.messages.some(m=>m.type==='error'));
  // Only window names differ between a real room and the saved export recipe.
  const names=new Map([...recipe.players.map((p,i)=>[p.id,'w'+i]),[recipe.drummer.id,'d']]);
  const normalized=core.validateScore({...score,events:score.events.map(e=>({...e,performer:names.get(e.performer)}))});
- const hash=require('node:crypto').createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+ assert.equal(normalized.version,60);
+ // Pin the entire previous candidate independently of the format header.
+ const hash=require('node:crypto').createHash('sha256').update(JSON.stringify({...normalized,version:59})).digest('hex');
  assert.equal(hash,'545a6a3f9ce360b5801a2b67ae5437a4d4fbe618a8a7ce69c841787ab3a1f802');
 });

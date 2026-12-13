@@ -22,13 +22,13 @@ The other windows contribute pitched voices without creating duplicate audio out
 
 Use the same desktop browser, profile, and site for all windows. Root tuning is **110–200 Hz**, default **121 Hz**. Use `?room=name` for a separate ensemble on the same computer. New windows inherit the starting player's Short or Long choice, but individual finite voices retain their own end times. Save the score and reopen all windows after updating.
 
-## Reference arrangement
+## Opening phrases
 
-New performances use **score format 59**. The public project version remains **v0.1.0**. The nine-note opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
+New performances use **score format 60**. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
 
-In Long, the reference melody moves through scale degrees **3, 2, 1, 7 below, 2, 3, 4, 5, 6**. Strikes arrive at **0, 4, 8, 11, 14, 20, 25, 32 and 34 seconds** from the first bell. The bass moves I–IV–ii–IV in pairs. At 34 seconds the bass drops out and a single quiet organ tonic supports the sixth for five seconds. Short uses 40% of each duration. Above the bell ceiling the upper parts move down an octave together.
+Each Long opening takes six to twelve gestures from the earlier four-part bell and organ generator. The ensemble seed determines the melodic line, supporting harmony and intervals between attacks. A separate draw can thin one later gesture to bell and organ alone. Some phrases finish before that happens.
 
-A seeded draw gives the reference phrase 40% of the time, a melodic variant 35%, and a voicing and timing variant 25%. The study chooses its route independently. At 121 Hz, Long seed 42 with player seeds 81, 217, 353 and 489 reproduces the first 42 pitched events from format 35. Fresh player seeds vary the sound. No recording or seed lookup is used.
+Short scales the durations to 40%, with a minimum of 0.8 seconds per gesture, and trims whole gestures to fit 17 seconds. Save the ensemble score to recall a performance with its original player sounds.
 
 Bells use the pitch-relative filter, per-strike FM curves, 5 ms attack and original room send. Organ voices keep their 0.18–0.4 second attack, 0.45 second release, slow flange, filter movement and 30% send throughout. The closing fade remains. Earlier scores keep their own rendering paths.
 
@@ -48,7 +48,7 @@ The four slots alternate richer and sparser voicings. A sus2 slot has at most on
 
 After the opening, uneven chord lengths follow the beat grid. Short gives each chord one to three bell attacks and Long gives it three to six. Later recollections fit the opening figure to the current harmony.
 
-The opening replaces the first filter sweep from formats 56–58. It leaves the exposed sixth unfiltered by the rhythmic gesture.
+The opening stays clear of the rhythmic filter sweep, which enters later with the drums.
 
 ## Bell swell in the groove
 
@@ -80,7 +80,7 @@ The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its uppe
 
 Eight alternating hat echoes retain their dotted-eighth timing and 38% feedback-equivalent decay. They branch before the new dry gains, making the immediate hits more prominent relative to their echoes. The drummer's **0–100%** level controls the whole kit and echoes together over a **20 ms** ramp. Without a drummer, the pitched ensemble continues alone.
 
-Format 59 uses a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
+Formats 59 and 60 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
 
 Dry hats retain the slow 40–80 second drift around 10 kHz with Q 0.65.
 
@@ -90,7 +90,7 @@ Expand **Keep a performance** in a player to save the captured ensemble score, l
 
 Exports are **44.1 kHz, 16-bit stereo WAV**. Rendering retains the complete room, trimming only final padding below −80 dBFS with at least two seconds beyond the dry notes and the last above-threshold sample. Interior gaps are never trimmed. Supported browsers schedule long exports in small batches and release finished voices. Browsers without offline suspension schedule the score upfront; long exports still require substantial memory.
 
-Saved formats **1–18 and 22–57** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
+Saved formats **1–18 and 22–59** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
 
 ## Running locally
 
