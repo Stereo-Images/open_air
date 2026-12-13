@@ -112,8 +112,10 @@ test('restored ensemble retains organ air, filtered E1 fundamentals, headroom, a
   expect(errors).toEqual([]);
 });
 
-test('long-tail scores render extended room sound, sustained bells, overlap headroom, and reproducible WAVs', async ({ page }) => {
-  test.setTimeout(120000);
+test('long-tail scores render extended room sound, sustained bells, overlap headroom, and reproducible WAVs', async ({ page, browserName }) => {
+  // Two complete 166-second WAVs can exceed two minutes on a slower macOS
+  // runner. Keep all PCM/tail assertions and bound the WebKit export budget.
+  test.setTimeout(browserName === 'webkit' ? 300000 : 120000);
   const bell = (time, shape, attack, duration, freq = 200, performer = 'a') => ({
     time, performer, seed: 81, notes: [{ kind: 'bell', freq, duration, volume: 0.25,
       tension: 0.12, instability: 0.12, production: { brightness: 0.5, panStart: 0, panEnd: 0 },
