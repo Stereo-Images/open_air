@@ -64,6 +64,8 @@ test('the first Long groove breathes at phrase endings, with the previous take s
     assert.equal(p.dryHatSteps.length,0);
   }
   const previous=run(42,'long',4,true,core.FreeStudyEnsemble).score;
-  const hash=require('node:crypto').createHash('sha256').update(JSON.stringify({...previous,version:59})).digest('hex');
-  assert.equal(hash,'545a6a3f9ce360b5801a2b67ae5437a4d4fbe618a8a7ce69c841787ab3a1f802');
+  // Keep the true format header and ignore sub-sample pow differences between V8 releases.
+  const stable=JSON.stringify(previous,(_,v)=>typeof v==='number'?Number(v.toFixed(7)):v);
+  const hash=require('node:crypto').createHash('sha256').update(stable).digest('hex');
+  assert.equal(hash,'07deddc67d33f698d97d5e01f80afc3a3240429880e2b3e48f966e4788739f64');
 });

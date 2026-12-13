@@ -235,7 +235,10 @@ test('saved scores contain every voice, replay independently, and export real no
   expect(wav.toString('ascii', 0, 4)).toBe('RIFF');
   expect(wav.toString('ascii', 8, 12)).toBe('WAVE');
   expect(wav.readUInt32LE(24)).toBe(44100);
-  expect(wav.length).toBeGreaterThan(44100 * 4 * 20);
+  // This is a partial score captured when the second player enters. Its length varies.
+  const lastEnd = Math.max(...score.events.flatMap(e => e.notes.map(n => e.time + n.duration)));
+  expect(wav.readUInt32LE(40)).toBe(wav.length - 44);
+  expect((wav.length - 44) / 4).toBeGreaterThanOrEqual(Math.ceil((lastEnd + 2) * 44100));
   let energy = 0;
   for (let i = 44; i < wav.length; i += 128) energy += Math.abs(wav.readInt16LE(i));
   expect(energy).toBeGreaterThan(10000);

@@ -66,8 +66,10 @@ test('only hats in the Long variation change across all three chord routes', () 
     assert.ok(lifts && responses);
     placements.add(changed.join(','));
     if (seed === 42) {
-      assert.equal(createHash('sha256').update(JSON.stringify(prior)).digest('hex'),
-        '89b59f52ce0564fd2b1804f58515c2df7b650d8cfe8202198c8e489abbb11ddb');
+      // V8 uses different pow implementations across Node releases. Round only the fixture digest.
+      const stable = JSON.stringify(prior, (_, v) => typeof v === 'number' ? Number(v.toFixed(7)) : v);
+      assert.equal(createHash('sha256').update(stable).digest('hex'),
+        '26230856aa4afab32ec1d72bd1c9e84571f0e4dcc21f98e90bb61ae5455ae5bf');
       assert.deepEqual([lifts, responses], [3, 3]);
       for (const i of changed) assert.ok(start + i*bar >= 420 && start + (i+1)*bar <= 480);
     }
