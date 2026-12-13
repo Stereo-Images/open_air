@@ -4206,13 +4206,41 @@
           notes:[{kind:'snare',bpm:w.bpm,duration:ghost ? .10 : .15,velocity,
             open:false,choke:.012,pan:0,cutoff:4500,windowGain:Math.max(.05,(1-fade)**1.25 * (ghost ? .55 : 1))}]});
       };
-      const full = index >= 8 && fade < .5;
-      const omit = index % 8 === 7;
-      if (full && !omit) add(1,.37);
-      if ((!omit || full) && (fade < .75 || index % 2 === 0)) {
-        if (full && !omit && fade === 0 && (index % 8 === 2 || rng() < .12)) add(2.75,.16,true);
-        add(3,.44);
-      }
+      // A two-bar snare conversation. Pairs share a rhythmic idea, while a
+      // separate random stream keeps their timing independent of kit voicing.
+      const pair = random(this.seed ^ 0x4a415a5a ^ Math.imul(1 + Math.floor(index/2),0x50414952));
+      const turn = index % 8;
+      const answer = index % 2 === 1;
+      const idea = Math.floor(pair()*4);
+      const touch = (step, strength) => {
+        // Place the intervening sixteenths in the same pocket as the hats.
+        const delay = Number.isInteger(step*2) ? 0 : (swing-.5)*.5*(1-fade);
+        add(step+delay, strength*(.94+.12*pair()), strength < .21);
+      };
+      if (index < 8) {
+        if (turn !== 7) add(3,.44);
+        if (turn === 2 || turn === 6) touch(2.75,.18);
+        if (turn === 3 || turn === 5) touch(1.5,.25);
+        if (turn === 7) touch(3.5,.27);
+      } else if (fade < .5) {
+        // Keep the downbeat free. Occasionally displace two or anticipate four.
+        const two = answer ? [.75,1.5,1,1][idea] : 1;
+        const four = turn === 5 && idea !== 2 ? 2.5 : 3;
+        if (turn !== 7) add(two,.37);
+        add(four,.44);
+        if (fade < .28) {
+          if (turn === 7) {
+            touch(1.5,.29);
+            touch(3.75,.18);
+          } else if (!answer) {
+            touch([1.5,1.75,.5,1.5][idea],.28);
+            if (turn !== 0 || idea === 2) touch(idea === 3 ? 3.5 : 2.75,.18);
+          } else {
+            touch(idea === 0 && four === 2.5 ? 1.75 : [2.5,2.25,1.75,.75][idea],.27);
+            if (turn === 3 || turn === 5) touch(four === 3 ? 3.5 : 3.25,.22);
+          }
+        }
+      } else if (fade < .75 || index % 2 === 0) add(3,.44);
       this.kitPending.splice(first,this.kitPending.length-first,...hits.sort((a,b)=>a.at-b.at||a.id-b.id));
       const steps = kind => hits.filter(e=>e.notes[0].kind===kind).map(e=>(e.at-plan.at)/beat);
       Object.assign(plan,{backbeatBar:index,swing,kickSteps:steps('kick'),dryHatSteps:steps('hat'),snareSteps:steps('snare')});

@@ -25,10 +25,22 @@ for(const length of ['short','long']){
     const pitched=s=>s.events.filter(x=>x.notes[0].freq).map(({id,spectralMotion,...rest})=>rest);
     assert.deepEqual(pitched(score),pitched(old.score));
     const rounded=a=>a.map(x=>Math.round(100*x)/100);
-    for(const p of bars.slice(0,7)) assert.deepEqual(rounded(p.snareSteps),[3]);
-    assert.deepEqual(bars[7].snareSteps,[]);
-    assert.deepEqual(rounded(bars[8].snareSteps),[1,3]);
-    assert.deepEqual(rounded(bars[10].snareSteps),[1,2.75,3]);
+    for(const p of bars.slice(0,7)) assert.ok(rounded(p.snareSteps).includes(3));
+    assert.deepEqual(rounded(bars[7].snareSteps),[3.5]);
+    assert.deepEqual(rounded(bars[8].snareSteps),[1,1.5,3]);
+    const active=bars.slice(8,14).flatMap(p=>p.snareSteps);
+    assert.ok(active.filter(t=>Math.abs(t-Math.round(t))>.01).length>=8);
+    for(const p of bars) {
+      const steps=p.snareSteps;
+      for(let i=1;i<steps.length;i++) assert.ok(steps[i]-steps[i-1]>.2);
+      for(const step of steps) {
+        const phase=step*2-Math.floor(step*2+1e-7);
+        if(Math.abs(phase)<1e-6) continue;
+        // Swung sixteenths relax towards straight time during recollection.
+        assert.ok(phase>=.5-1e-6 && phase<=p.swing+1e-6);
+        if(p.backbeatBar<12) assert.ok(Math.abs(phase-p.swing)<1e-6);
+      }
+    }
     assert.deepEqual(bars[15].kickSteps,[]);
     assert.ok(bars[0].swing>=.54 && bars[0].swing<=.56);
     const firstHat=bars[0].dryHatSteps[0];

@@ -66,9 +66,9 @@ Over 64 beats, the kick rate falls continuously from full to half speed while th
 
 ## Backbeat
 
-After the sixteen-bar transition, a muted snare enters on beat four. Eight bars later it plays on two and four, with a little more weight on four. A quiet sixteenth-note pickup sometimes precedes four. Each eighth bar leaves out a backbeat. Each sixteenth bar drops the kick for a measure.
+After the sixteen-bar transition, a muted snare enters on beat four. Eight bars later it plays on two and four, with a little more weight on four. Seeded two-bar phrases answer offbeat accents with softer pickups and displaced backbeats. Some second beats arrive early or late, and the occasional fourth beat arrives half a beat early. The quiet sixteenths swing with the hats. Each eighth bar leaves out a backbeat. Each sixteenth bar drops the kick for a measure.
 
-The hats swing between 54% and 56% according to the ensemble seed. Quieter intervening strokes bring out the offbeats. Kick and snare stay straight. Ghost notes disappear as the groove thins, and swing relaxes before the last hat echoes.
+The hats swing between 54% and 56% according to the ensemble seed. Quieter intervening strokes bring out the offbeats. The kick and central backbeat anchors stay on the grid. Ghost notes disappear as the groove thins, and swing relaxes before the last hat echoes.
 
 Short borrows time from the open space following the groove to fit the backbeat within its original duration. Long develops it across the second groove. The new rhythm uses the existing dry kit and softened snare sound. Earlier score files keep their own patterns.
 
