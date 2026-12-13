@@ -1283,7 +1283,7 @@
         ampGain.gain.linearRampToValueAtTime(0, time + soundDuration);
       } else {
         // Original strikes, old scores, and Solo Open retain their exact DSP.
-        ampGain.gain.exponentialRampToValueAtTime(peak, time + 0.01);
+        ampGain.gain.exponentialRampToValueAtTime(peak, time + (note.tollAttackSeconds ?? 0.01));
         ampGain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
       }
 
@@ -2303,6 +2303,7 @@
       }
     }
     function planEvent(event, time, version = currentVersion) {
+      const softOpenToll = version >= 62 && event.softOpenToll === true;
       const hatShade = version >= 58 ? event.hatShade : undefined;
       const hatResidue = version >= 58 && event.hatResidue === true;
       const bellSwell = version >= 56 ? event.bellSwell : undefined;
@@ -2420,6 +2421,25 @@
           for (const key of ['start','peak','end']) planned.organFilter[key] *= 1 + .05 * organBloom;
         }
         if (note.kind === 'bell' && bellSwell) planned.bellSwell = bellSwell;
+        if (note.kind === 'bell' && softOpenToll) {
+          // Start with Open's original two/three-voice FM bell and its
+          // exponential amplitude and modulation decay. Only the isolated
+          // toll gets this quieter spectrum and slower attack.
+          const original = planBell(note.freq, time, note.duration, note.volume,
+            note.instability, note.tension, mulberry32(event.seed),
+            mulberry32((event.seed ^ 0x57E2E0) >>> 0));
+          planned.voices = original.voices.map(v => ({...v,
+            modIndex: Math.min(2, v.modIndex * .65),
+            frequency: note.freq + (v.frequency - note.freq) * .5}));
+          planned.totalAmp = original.totalAmp;
+          planned.filterCutoff = Math.min(note.freq * 3, 4500);
+          planned.filterQ = .35;
+          planned.envelope = {shape:'original'};
+          planned.conductorEnvelope = false;
+          planned.tollAttackSeconds = .025;
+          delete planned.fmEnvelope;
+          delete planned.bellSwell;
+        }
         return planned;
       }) };
     }

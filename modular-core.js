@@ -4190,6 +4190,7 @@
           continue;
         }
         w.tollAt = event.at;
+        event.softOpenToll = true;
         const d = Math.min(6.5, Math.max(.65, resume-event.at-.24));
         n.duration = d;
         n.envelope = {shape:'chord-strike',attack:.005,decay:d-.005,body:.38,release:Math.min(.78,d*.28)};
@@ -4409,6 +4410,8 @@
         if (!m || m.seed !== input.seed || !number(m.clock, 0, 1e9) ||
             !number(m.level, 0, 1) || ![0, 1].includes(m.target)) fail();
         const source = input.events[index];
+        if (source.softOpenToll !== undefined &&
+            (input.version < 62 || source.softOpenToll !== true || event.notes[0].kind !== 'bell')) fail();
         const hat = input.version >= 58 && event.notes[0].kind === 'hat';
         if (input.version >= 58 && (hat ? !number(source.hatShade,-1,1) ||
             source.hatResidue !== undefined && source.hatResidue !== true :
@@ -4428,7 +4431,7 @@
         const bloom = input.version >= 53 && event.notes[0].kind === 'organ';
         if (bloom && (!number(source.organBloom ?? 0, 0, 1) || typeof (source.organFoundation ?? false) !== 'boolean')) fail();
         if (input.version >= 54 && source.snarePickup !== undefined && (source.snarePickup !== true || event.notes[0].kind !== 'snare')) fail();
-        return { ...event, ...(hat ? {hatShade:source.hatShade,...(source.hatResidue ? {hatResidue:true} : {})} : {}), ...(bellSwell ? {bellSwell} : {}), ...(input.version >= 54 && source.snarePickup ? {snarePickup:true} : {}), ...(bloom ? {organBloom: source.organBloom ?? 0, organFoundation: source.organFoundation ?? false} : {}), spectralMotion: { seed: m.seed, clock: m.clock, level: m.level, target: m.target } };
+        return { ...event, ...(source.softOpenToll ? {softOpenToll:true} : {}), ...(hat ? {hatShade:source.hatShade,...(source.hatResidue ? {hatResidue:true} : {})} : {}), ...(bellSwell ? {bellSwell} : {}), ...(input.version >= 54 && source.snarePickup ? {snarePickup:true} : {}), ...(bloom ? {organBloom: source.organBloom ?? 0, organFoundation: source.organFoundation ?? false} : {}), spectralMotion: { seed: m.seed, clock: m.clock, level: m.level, target: m.target } };
       }) };
     }
     if (!input || input.format !== "open-modular" || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, VERSION].includes(input.version) ||

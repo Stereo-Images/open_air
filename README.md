@@ -74,7 +74,7 @@ Short borrows time from the open space following the groove to fit the backbeat 
 
 ## A single exposed bell
 
-With a drummer, the ensemble leaves a gap in the pitched parts near the end of the first sixteen bars after the tempo change. The kit continues and the previous chord rings out. The first melodic attack in the last four bars becomes a single toll at its original pitch. A 2.73:1 FM ratio and a rapidly decreasing modulation depth give the strike a metallic edge that recedes into the fundamental. The normal 2:1 profile and the ongoing harmony return together. The timing follows the groove in each performance. Without a drummer the melody continues uninterrupted.
+With a drummer, the ensemble leaves a gap in the pitched parts near the end of the first sixteen bars after the tempo change. The kit continues and the previous chord rings out. The first melodic attack in the last four bars becomes a single toll at its original pitch. The toll starts from the original Open bell synthesis, with its two or three sine carriers, seeded FM ratio, and exponential amplitude and modulation decay. Its attack takes 25 ms, the carrier detuning is halved, and both modulation depth and filter resonance are reduced. The low-pass follows the pitch at three times the fundamental. The normal 2:1 profile and the ongoing harmony return together. The timing follows the groove in each performance. Without a drummer the melody continues uninterrupted.
 
 ## Percussion ending and subtle hat shading
 

@@ -31,6 +31,8 @@ for(const length of ['short','long']){
     const isolated=score.events.filter(x=>inside(x)&&x.notes[0].freq);
     assert.equal(isolated.length,1);
     const toll=isolated[0].notes[0];
+    assert.equal(isolated[0].softOpenToll,true);
+    assert.equal(score.events.filter(x=>x.softOpenToll).length,1);
     assert.equal(toll.kind,'bell');
     assert.equal(toll.production.bellProfile,1);
     assert.equal(toll.freq,old.score.events.find(x=>x.time===isolated[0].time&&x.notes[0].kind==='bell').notes[0].freq);
