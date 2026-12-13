@@ -74,7 +74,7 @@ Short borrows time from the open space following the groove to fit the backbeat 
 
 ## An exposed bell passage
 
-With a drummer, the exposed bells accompany the whole sixteen-bar tempo transition in both Short and Long. New organ and bass attacks stop two bars before the ramp, allowing the previous chord to decay. From the final lead-in bar, each generated melodic attack becomes an exposed bell at its original pitch and time. The kick slows and the hats accelerate underneath. Supporting voices resume at their next generated entry after the ramp. The number of bells follows the melody: the four-player Luminous Seed 42 performance has eight in each length.
+With a drummer, the exposed bells accompany the whole sixteen-bar tempo transition in both Short and Long. New organ and bass attacks stop two bars before the ramp, allowing the previous chord to decay. From the final lead-in bar, the first generated bell supplies one fixed pitch for every strike in the passage. The original attack times remain, but the melody pauses audibly on that repeated note while the kick slows and the hats accelerate underneath. Supporting voices and the continuing melody resume at their next generated entry after the ramp. The number of bells follows the generated rhythm: the four-player Luminous Seed 42 performance has eight in each length. Every ordinary performance chooses its own first bell pitch; no seed has a special arrangement.
 
 These bells start from the original Open synthesis, with its two or three sine carriers, seeded FM ratios, and exponential amplitude and modulation decay. All carriers are locked to the written note with no detuning or pitch drift. FM ratios stay fixed across the passage. The first strike takes 25 ms to reach its peak, and both modulation depth and filter resonance are reduced. A shared seed keeps the timbre related; only modulation depth, brightness and attack change by small amounts between strikes. The low-pass follows each pitch at about three times the fundamental. The normal 2:1 profile and the ongoing harmony return together. Earlier saved exposed-bell scores retain their original tuning. The timing follows the groove in each performance. Without a drummer the melody continues uninterrupted.
 
@@ -136,3 +136,4 @@ See [the testing notes](tests/README.md) for coverage and rendering tolerances. 
 The starting point was the November 6, 2026 modular revision of Open, [b6e6aca](https://github.com/Stereo-Images/open/commit/b6e6acafdf3dfd01612954d8f92e1f6c99583326). This repository develops that instrument independently.
 
 [MIT License](LICENSE). Copyright (c) 2026 Aaron Koppel.
+

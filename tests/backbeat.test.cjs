@@ -3,8 +3,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'), vm=require('node:vm');
 const core=require('../modular-core');
 
-function run(seed,length,count=4,drums=true,Planner=core.BackbeatStudyEnsemble,step=.2) {
-  const e=new Planner({seed,tone:121,now:0});
+function run(seed,length,count=4,drums=true,Planner=core.BackbeatStudyEnsemble,step=.2,tone=121) {
+  const e=new Planner({seed,tone,now:0});
   for(let i=0;i<count;i++) e.join('w'+i,{seed:81+i*136,length,now:0});
   if(drums)e.join('d',{role:'drummer',seed:91,length,level:1,now:0});
   const recipe=e.exportRecipe();
@@ -43,8 +43,8 @@ for(const length of ['short','long']){
     assert.equal(isolated[0].tollVariation.progress,0);
     assert.ok(isolated.every((x,i)=>x.tollVariation.progress<1&&(!i||x.tollVariation.progress>isolated[i-1].tollVariation.progress)));
     const originalBells=old.score.events.filter(x=>x.time>=strike-1e-7&&x.time<end-1e-7&&x.notes[0].kind==='bell');
-    const melody=a=>a.map(x=>[x.time,x.notes[0].freq]);
-    assert.deepEqual(melody(isolated),melody(originalBells));
+    assert.deepEqual(isolated.map(x=>x.time),originalBells.map(x=>x.time));
+    assert.deepEqual([...new Set(isolated.map(x=>x.notes[0].freq))],[originalBells[0].notes[0].freq]);
     assert.ok(isolated.at(-1).time-isolated[0].time>12*4*beat);
     assert.ok(score.events.some(x=>x.time>=end&&x.time<end+4*4*beat&&x.notes[0].kind==='organ'));
     assert.equal(toll.kind,'bell');
@@ -119,3 +119,17 @@ test('faster Long grooves retain chokes and fit the rolling score limit',()=>{
     }
   }
 });
+
+test('each ordinary transition repeats one generated pitch across lengths, roots and rosters',()=>{
+  const anchors=new Set();
+  for(const length of ['short','long'])for(const [seed,tone,count] of [[0,110,1],[7,160,4],[19,200,8]]){
+    const {score}=run(seed,length,count,true,core.BackbeatStudyEnsemble,.2,tone);
+    const bells=score.events.filter(e=>e.softOpenToll);
+    assert.ok(bells.length>=4);
+    assert.equal(new Set(bells.map(e=>e.notes[0].freq)).size,1);
+    assert.ok(bells.every(e=>e.tollVariation.stablePitch));
+    anchors.add(bells[0].notes[0].freq);
+  }
+  assert.ok(anchors.size>=3,'ordinary runs must choose their own pitch');
+});
+

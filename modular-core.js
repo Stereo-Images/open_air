@@ -4194,6 +4194,10 @@
         }
         w.tollAt ??= event.at;
         w.tollSeed ??= event.seed;
+        // One tolling pitch for this whole passage. The underlying melody
+        // continues silently so it can rejoin the harmony on its own clock.
+        w.tollPitch ??= n.freq;
+        n.freq = w.tollPitch;
         event.softOpenToll = true;
         event.tollVariation = {seed:w.tollSeed,progress:clamp((event.at-w.tollAt)/(resume-w.tollAt),0,1),stablePitch:true};
         const d = Math.min(6.5, Math.max(.65, resume-event.at-.24));
@@ -4673,3 +4677,4 @@
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OpenModular = api;
 })(globalThis);
+

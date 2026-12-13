@@ -2389,6 +2389,7 @@ test('exposed Open bells share a softly evolving voice in live playback and expo
  const whole=core.validateScore(ensemble.snapshot(200));
  const exposed=whole.events.filter(e=>e.softOpenToll);
  assert.equal(exposed.length,8);
+ assert.equal(new Set(exposed.map(e=>e.notes[0].freq)).size,1);
  assert.ok(exposed.every(e=>e.tollVariation.stablePitch===true));
  const legacy={...exposed.at(-1),tollVariation:{seed:exposed.at(-1).tollVariation.seed,progress:exposed.at(-1).tollVariation.progress}};
  for(const source of [exposed[0],exposed[Math.floor(exposed.length/2)],exposed.at(-1),legacy]){
@@ -2453,3 +2454,4 @@ for(const version of [59,60,61,62]) test('format '+version+' renders the same op
  ctx.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
  live.sandbox.OpenModularAudio.stop();live.advance(.2);
 });
+
