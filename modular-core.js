@@ -4191,6 +4191,14 @@
         ticks.add(reply-1);
       }
       if (index % 8 === 7) { ticks.delete(9); ticks.delete(13); }
+      // Leave headroom for the other players under the rolling event limit.
+      // At faster tempos rest light strokes, protecting accents and chokes.
+      const rests = w.bpm >= 122 ? 2 : w.bpm >= 116 ? 1 : 0;
+      const spare = [...ticks].filter(t => t%2===1 && t!==openTick+1 &&
+        t!==4*accent+1 && t!==4*((accent+1)%4)+3 &&
+        !ticks.has(t-.5) && !ticks.has(t+.5));
+      for (let i=0; i<rests && spare.length; i++)
+        ticks.delete(spare.splice(Math.floor(shape()*spare.length),1)[0]);
       const result=hits.filter(e=>e.notes[0].kind!=='hat');
       for (const tick of [...ticks].sort((a,b)=>a-b)) {
         const phase=(tick%2)/2;

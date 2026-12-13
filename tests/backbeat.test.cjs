@@ -77,3 +77,17 @@ for(const length of ['short','long']){
     }
   });
 }
+
+test('faster Long grooves retain chokes and fit the rolling score limit',()=>{
+  for(const seed of [3,4,11,19,21]){
+    const {score,e}=run(seed,'long',1+seed%8);
+    const w=e.drumWindows.at(-1);
+    assert.ok(w.bpm>=116);
+    const hats=score.events.filter(x=>x.notes[0].kind==='hat' && x.time>e.rhythmShiftAt+16*240/w.bpm && x.time<w.fadeStart-2);
+    assert.ok(hats.some(h=>h.notes[0].open));
+    for(let i=0;i<hats.length-1;i++){
+      const n=hats[i].notes[0];
+      if(n.open) assert.ok(!hats[i+1].notes[0].open && hats[i+1].time-hats[i].time<n.duration);
+    }
+  }
+});
