@@ -4185,12 +4185,14 @@
       for (const event of result.events) {
         const n = event.notes[0];
         if (!n.freq || event.at < drop - 1e-7 || event.at >= resume - 1e-7) continue;
-        if (n.kind !== 'bell' || event.at < strike - 1e-7 || w.tollAt !== undefined) {
+        if (n.kind !== 'bell' || event.at < strike - 1e-7) {
           removed.add(event);
           continue;
         }
-        w.tollAt = event.at;
+        w.tollAt ??= event.at;
+        w.tollSeed ??= event.seed;
         event.softOpenToll = true;
+        event.tollVariation = {seed:w.tollSeed,progress:clamp((event.at-w.tollAt)/(resume-w.tollAt),0,1)};
         const d = Math.min(6.5, Math.max(.65, resume-event.at-.24));
         n.duration = d;
         n.envelope = {shape:'chord-strike',attack:.005,decay:d-.005,body:.38,release:Math.min(.78,d*.28)};
@@ -4412,6 +4414,12 @@
         const source = input.events[index];
         if (source.softOpenToll !== undefined &&
             (input.version < 62 || source.softOpenToll !== true || event.notes[0].kind !== 'bell')) fail();
+        let tollVariation;
+        if (source.tollVariation !== undefined) {
+          const v=source.tollVariation;
+          if (!source.softOpenToll || !v || !seed(v.seed) || !number(v.progress,0,1)) fail();
+          tollVariation={seed:v.seed,progress:v.progress};
+        }
         const hat = input.version >= 58 && event.notes[0].kind === 'hat';
         if (input.version >= 58 && (hat ? !number(source.hatShade,-1,1) ||
             source.hatResidue !== undefined && source.hatResidue !== true :
@@ -4431,7 +4439,7 @@
         const bloom = input.version >= 53 && event.notes[0].kind === 'organ';
         if (bloom && (!number(source.organBloom ?? 0, 0, 1) || typeof (source.organFoundation ?? false) !== 'boolean')) fail();
         if (input.version >= 54 && source.snarePickup !== undefined && (source.snarePickup !== true || event.notes[0].kind !== 'snare')) fail();
-        return { ...event, ...(source.softOpenToll ? {softOpenToll:true} : {}), ...(hat ? {hatShade:source.hatShade,...(source.hatResidue ? {hatResidue:true} : {})} : {}), ...(bellSwell ? {bellSwell} : {}), ...(input.version >= 54 && source.snarePickup ? {snarePickup:true} : {}), ...(bloom ? {organBloom: source.organBloom ?? 0, organFoundation: source.organFoundation ?? false} : {}), spectralMotion: { seed: m.seed, clock: m.clock, level: m.level, target: m.target } };
+        return { ...event, ...(source.softOpenToll ? {softOpenToll:true} : {}), ...(tollVariation ? {tollVariation} : {}), ...(hat ? {hatShade:source.hatShade,...(source.hatResidue ? {hatResidue:true} : {})} : {}), ...(bellSwell ? {bellSwell} : {}), ...(input.version >= 54 && source.snarePickup ? {snarePickup:true} : {}), ...(bloom ? {organBloom: source.organBloom ?? 0, organFoundation: source.organFoundation ?? false} : {}), spectralMotion: { seed: m.seed, clock: m.clock, level: m.level, target: m.target } };
       }) };
     }
     if (!input || input.format !== "open-modular" || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, VERSION].includes(input.version) ||

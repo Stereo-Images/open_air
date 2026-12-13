@@ -2380,21 +2380,27 @@ test('format-51 restores the exact format-49 bell, organ, bass, drums and room a
  assert.deepEqual(renders[1],renders[0]);
 });
 
-test('the isolated Open toll uses a softer original voice in both live playback and export',async()=>{
+test('exposed Open bells share a softly evolving voice in live playback and export',async()=>{
  const core=require('../modular-core');
  const ensemble=new core.BackbeatStudyEnsemble({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++)ensemble.join('w'+i,{seed:81+i*136,length:'short',now:0});
  ensemble.join('d',{role:'drummer',seed:91,length:'short',level:1,now:0});
  for(let i=0;i<1000&&ensemble.members.size;i++)ensemble.plan(i/5);
  const whole=core.validateScore(ensemble.snapshot(200));
- const event={...whole.events.find(e=>e.softOpenToll),time:1};
+ const exposed=whole.events.filter(e=>e.softOpenToll);
+ assert.equal(exposed.length,2);
+ for(const source of exposed){
+ const event={...source,time:1};
  const score={...whole,events:[event]},note=event.notes[0];
  assert.equal(core.validateScore(score).events[0].softOpenToll,true);
  assert.throws(()=>core.validateScore({...score,version:61}));
  assert.throws(()=>core.validateScore({...score,events:[{...event,softOpenToll:'yes'}]}));
+ assert.throws(()=>core.validateScore({...score,events:[{...event,tollVariation:{seed:1,progress:2}}]}));
  const live=modularAudioHarness(),offline=modularAudioHarness();
+ const progress=event.tollVariation.progress;
+ const drift=progress*(core.random((event.tollVariation.seed^0x544f4c4c)>>>0)()<.5?-1:1);
  const original=live.api.planBell(note.freq,1,note.duration,note.volume,note.instability,note.tension,
-   core.random(event.seed),core.random((event.seed^0x57E2E0)>>>0));
+   core.random(event.tollVariation.seed),core.random((event.seed^0x57E2E0)>>>0));
  await live.sandbox.OpenModularAudio.start(42,62);
  live.contexts[0].currentTime=1;live.sandbox.OpenModular.clock=()=>1;
  assert.ok(live.sandbox.OpenModularAudio.schedule({...event,at:3.5}));
@@ -2405,17 +2411,18 @@ test('the isolated Open toll uses a softer original voice in both live playback 
  assert.equal(carriers.length,original.voices.length);
  for(const [i,carrier] of carriers.entries()){
    const v=original.voices[i],amp=carrier.connections[0],filter=amp.connections[0];
-   assert.equal(carrier.frequency.value,note.freq+(v.frequency-note.freq)*.5);
-   assert.equal(filter.frequency.value,note.freq*3);
+   assert.equal(carrier.frequency.value,note.freq+(v.frequency-note.freq)*.5*(1+.1*drift));
+   assert.equal(filter.frequency.value,note.freq*3*(1+.06*drift));
    assert.equal(filter.Q.value,.35);
-   assert.ok(amp.gain.events.some(p=>p[0]==='exp'&&p[2]===1.025));
+   assert.ok(amp.gain.events.some(p=>p[0]==='exp'&&Math.abs(p[2]-(1+.025+.003*progress))<1e-12));
    const mod=ctx.nodes.find(n=>n.kind==='gain'&&n.connections.includes(carrier.frequency));
    const oscillator=ctx.nodes.find(n=>n.kind==='oscillator'&&n.connections.includes(mod));
-   assert.equal(oscillator.frequency.value,note.freq*v.modRatio);
-   assert.deepEqual(mod.gain.events,[['set',note.freq*Math.min(2,v.modIndex*.65),1],['exp',note.freq*.01,1+note.duration*.3]]);
+   assert.equal(oscillator.frequency.value,note.freq*(v.modRatio+.035*drift));
+   assert.deepEqual(mod.gain.events,[['set',note.freq*Math.min(2,v.modIndex*.65*(1+.08*drift)),1],['exp',note.freq*.01,1+note.duration*.3]]);
  }
  ctx.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
  live.sandbox.OpenModularAudio.stop();live.advance(.2);
+ }
 });
 
 for(const version of [59,60,61,62]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{

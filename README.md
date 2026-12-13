@@ -30,7 +30,7 @@ Each Long opening takes six to twelve gestures from the earlier four-part bell a
 
 Short scales the durations to 40%, with a minimum of 0.8 seconds per gesture, and trims whole gestures to fit 17 seconds. Save the ensemble score to recall a performance with its original player sounds.
 
-The bell keeps one harmonic profile apart from a single exposed toll with the drummer. Its two carriers sit about 1.2 cents either side of the written pitch, with a 2:1 FM ratio, a base modulation index of 0.85 and a 72/28 balance. Bells use the pitch-relative filter, per-strike FM curves, 5 ms attack and original room send. Organ voices keep their 0.18–0.4 second attack, 0.45 second release, slow flange, filter movement and 30% send throughout. The closing fade remains. Earlier scores keep their own rendering paths.
+The bell keeps one harmonic profile apart from the short exposed passage with the drummer. Its two carriers sit about 1.2 cents either side of the written pitch, with a 2:1 FM ratio, a base modulation index of 0.85 and a 72/28 balance. Bells use the pitch-relative filter, per-strike FM curves, 5 ms attack and original room send. Organ voices keep their 0.18–0.4 second attack, 0.45 second release, slow flange, filter movement and 30% send throughout. The closing fade remains. Earlier scores keep their own rendering paths.
 
 **Short lasts about 2–3 minutes; Long lasts 10–15 minutes, including the room decay.** New windows share the original study clock. Short uses an opening, one groove, open space and a remembered ending. Long moves from opening to first groove, open space, main groove, recollection and coda. Its main groove continues into recollection on the same clock, thinning toward the ending instead of restarting after another long dropout.
 
@@ -72,9 +72,9 @@ The hats lead the groove after the tempo change. A moving pair of accents crosse
 
 Short borrows time from the open space following the groove to fit the backbeat within its original duration. Long develops it across the second groove. The new rhythm uses the existing dry kit and softened snare sound. Earlier score files keep their own patterns.
 
-## A single exposed bell
+## An exposed bell passage
 
-With a drummer, the ensemble leaves a gap in the pitched parts near the end of the first sixteen bars after the tempo change. The kit continues and the previous chord rings out. The first melodic attack in the last four bars becomes a single toll at its original pitch. The toll starts from the original Open bell synthesis, with its two or three sine carriers, seeded FM ratio, and exponential amplitude and modulation decay. Its attack takes 25 ms, the carrier detuning is halved, and both modulation depth and filter resonance are reduced. The low-pass follows the pitch at three times the fundamental. The normal 2:1 profile and the ongoing harmony return together. The timing follows the groove in each performance. Without a drummer the melody continues uninterrupted.
+With a drummer, the ensemble leaves a gap in the pitched parts near the end of the first sixteen bars after the tempo change. The kit continues and the previous chord rings out. The melodic attacks in the last four bars become exposed bells at their original pitches. They start from the original Open bell synthesis, with its two or three sine carriers, seeded FM ratio, and exponential amplitude and modulation decay. The first strike takes 25 ms to reach its peak, the carrier detuning is halved, and both modulation depth and filter resonance are reduced. A shared seed keeps the timbre related across the passage. The following strikes change the FM ratio, brightness, detuning and attack by small amounts as the section progresses. The low-pass follows each pitch at about three times the fundamental. The normal 2:1 profile and the ongoing harmony return together. The timing follows the groove in each performance. Without a drummer the melody continues uninterrupted.
 
 ## Percussion ending and subtle hat shading
 

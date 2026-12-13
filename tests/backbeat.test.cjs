@@ -29,10 +29,14 @@ for(const length of ['short','long']){
     const pitched=s=>s.events.filter(x=>x.notes[0].freq&&!inside(x)).map(({id,spectralMotion,...rest})=>rest);
     assert.deepEqual(pitched(score),pitched(old.score));
     const isolated=score.events.filter(x=>inside(x)&&x.notes[0].freq);
-    assert.equal(isolated.length,1);
+    assert.equal(isolated.length,2);
     const toll=isolated[0].notes[0];
     assert.equal(isolated[0].softOpenToll,true);
-    assert.equal(score.events.filter(x=>x.softOpenToll).length,1);
+    assert.equal(score.events.filter(x=>x.softOpenToll).length,2);
+    assert.ok(isolated.every(x=>x.softOpenToll&&x.notes[0].kind==='bell'));
+    assert.equal(isolated[0].tollVariation.seed,isolated[1].tollVariation.seed);
+    assert.equal(isolated[0].tollVariation.progress,0);
+    assert.ok(isolated[1].tollVariation.progress>0&&isolated[1].tollVariation.progress<1);
     assert.equal(toll.kind,'bell');
     assert.equal(toll.production.bellProfile,1);
     assert.equal(toll.freq,old.score.events.find(x=>x.time===isolated[0].time&&x.notes[0].kind==='bell').notes[0].freq);
