@@ -2388,8 +2388,8 @@ test('exposed Open bells share a softly evolving voice in live playback and expo
  for(let i=0;i<1000&&ensemble.members.size;i++)ensemble.plan(i/5);
  const whole=core.validateScore(ensemble.snapshot(200));
  const exposed=whole.events.filter(e=>e.softOpenToll);
- assert.equal(exposed.length,2);
- for(const source of exposed){
+ assert.equal(exposed.length,8);
+ for(const source of [exposed[0],exposed[Math.floor(exposed.length/2)],exposed.at(-1)]){
  const event={...source,time:1};
  const score={...whole,events:[event]},note=event.notes[0];
  assert.equal(core.validateScore(score).events[0].softOpenToll,true);

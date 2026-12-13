@@ -4157,13 +4157,20 @@
     startFormWindow(cue, section, deadline) {
       super.startFormWindow(cue, section, deadline);
       const w = this.drumWindow;
-      if (!this.form.short || !w || w.section !== 1) return;
+      if (!w || w.section !== (this.form.short ? 1 : 3)) return;
+      const bar = 240 / w.bpm;
+      const available = Math.floor((w.nominalEnd - w.start) / bar);
+      const start = this.form.short ? clamp(available - 26, 0, 4) : 16;
+      const ramp = w.start + start * bar;
+      // Clear the supporting attacks before the pulse starts moving. The
+      // bell line keeps its own clock across the entire sixteen-bar change.
+      w.bellPassage = {drop:Math.max(w.start,ramp-2*bar),
+        strike:Math.max(w.start,ramp-bar),resume:ramp+16*bar};
+      if (!this.form.short) return;
       // Retain the original ramp position. Make space for 16 bars of groove
       // and the existing 8-bar withdrawal within Short's sounding form.
-      const bar = 240 / w.bpm;
       w.motifEnd = w.nominalEnd;
-      w.pulseBars = Math.floor((w.nominalEnd - w.start) / bar);
-      const start = clamp(w.pulseBars - 26, 0, 4);
+      w.pulseBars = available;
       const limit = Math.min(deadline - 8, this.origin + this.form.duration - 6);
       w.nominalEnd = Math.max(w.nominalEnd, Math.min(limit, w.start + (start + 40) * bar));
       w.kickEnd = w.nominalEnd;
@@ -4173,12 +4180,8 @@
     plan(now) {
       const result = super.plan(now);
       const w = this.drumWindow;
-      if (!this.drummer || !w || w.backbeatStart === undefined || w.stopped) return result;
-      const bar = 240 / w.bpm;
-      const base = w.start + w.backbeatStart * bar;
-      const drop = base + (this.form.short ? 9 : 10.5) * bar;
-      const strike = base + 12 * bar;
-      const resume = base + 16 * bar;
+      if (!this.drummer || !w?.bellPassage || w.stopped) return result;
+      const {drop,strike,resume} = w.bellPassage;
       // Keep generating the underlying harmony and its drum cues. Only mute
       // new pitched attacks, so the existing room can decay across the gap.
       const removed = new Set();
