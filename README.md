@@ -68,7 +68,7 @@ Over 64 beats, the kick rate falls continuously from full to half speed while th
 
 After the sixteen-bar transition, a muted snare enters on beat four. Eight bars later it plays on two and four, with a little more weight on four. Seeded two-bar phrases answer offbeat accents with softer pickups and displaced backbeats. Some second beats arrive early or late, and the occasional fourth beat arrives half a beat early. The quiet sixteenths swing with the hats. Each eighth bar leaves out a backbeat. Each sixteenth bar drops the kick for a measure.
 
-The hats swing between 54% and 56% according to the ensemble seed. Quieter intervening strokes bring out the offbeats. The kick and central backbeat anchors stay on the grid. Ghost notes disappear as the groove thins, and swing relaxes before the last hat echoes.
+The hats lead the groove after the tempo change. A moving pair of accents crosses the two-bar phrases. Soft tip strokes give way to brighter attacks, a partly open hat closes on the following sixteenth, and a short burst of thirty-seconds answers every fourth bar. Hats near a snare hit pull back. Swing ranges from 54% to 56% according to the ensemble seed. The kick and central backbeat anchors stay on the grid. Ghost notes disappear as the groove thins, and swing relaxes before the last hat echoes.
 
 Short borrows time from the open space following the groove to fit the backbeat within its original duration. Long develops it across the second groove. The new rhythm uses the existing dry kit and softened snare sound. Earlier score files keep their own patterns.
 
@@ -84,7 +84,7 @@ The optional drummer follows the reference's seeded **110–130 BPM** passages, 
 
 Long performances with a drummer add one muted three-tap snare pickup before the second rhythmic stretch. The taps occupy the last one-and-a-half beats, rise gently in level, and finish half a beat before the entry. Short performances and ordinary chord changes receive no pickup.
 
-The hats alternate fuller phrases with quieter eight-bar passages on beats two and four. In Long, the drummer varies a few bars between 48% and 76% of the way from the second groove’s entrance to the start of the fade. A short open offbeat closes on the next sixteenth. A three-stroke closed figure leans on its middle note and falls away. The seed chooses which comes first in each eight-bar phrase. Only whole bars qualify, and the drummer skips an open figure that would land on the snare.
+Before the transition, the hats alternate fuller phrases with quieter passages on beats two and four. In earlier Long scores, the drummer varies a few bars between 48% and 76% of the way from the second groove’s entrance to the start of the fade. A short open offbeat closes on the next sixteenth. A three-stroke closed figure leans on its middle note and falls away. The seed chooses which comes first in each eight-bar phrase. Only whole bars qualify, and the drummer skips an open figure that would land on the snare.
 
 The middle of the second groove varies the hat pattern. Both hat sounds and their echoes stay at 70% of their earlier level. The ride remains silent.
 

@@ -45,6 +45,16 @@ for(const length of ['short','long']){
     assert.ok(bars[0].swing>=.54 && bars[0].swing<=.56);
     const firstHat=bars[0].dryHatSteps[0];
     assert.ok(Math.abs(firstHat-.5*bars[0].swing)<1e-7);
+    const hats=e.events.filter(x=>x.notes[0].kind==='hat'&&x.at>=bars[0].at&&x.at<bars[12].at);
+    const opens=hats.filter(x=>x.notes[0].open);
+    assert.ok(opens.length>=3);
+    for(const x of opens){
+      const next=hats[hats.indexOf(x)+1];
+      assert.ok(!next.notes[0].open && next.at-x.at<x.notes[0].duration);
+    }
+    assert.ok(hats.some((x,i)=>i && x.at-hats[i-1].at<beat*.16));
+    assert.ok(hats.some(x=>x.notes[0].accentGain>2));
+    assert.ok(hats.some(x=>x.notes[0].velocity<=.25));
     const hits=e.events.filter(x=>x.notes[0].kind==='snare'&&x.at>=bars[10].at&&x.at<bars[10].at+4*beat);
     assert.ok(hits[1].notes[0].velocity<hits[0].notes[0].velocity);
     assert.ok(hits[0].notes[0].velocity<hits[2].notes[0].velocity);

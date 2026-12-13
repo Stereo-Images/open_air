@@ -4170,6 +4170,47 @@
       w.end = Math.min(deadline - 1, w.nominalEnd + 5);
       w.bars = Math.ceil((w.end - w.start) / bar);
     }
+    articulateHats(hits, plan, w, index, swing) {
+      // A pair shares an accent shape. The second bar answers in a different
+      // register of the hat, leaving room around the snare and its pickups.
+      const beat = 60 / w.bpm;
+      const shape = random(this.seed ^ 0x48415453 ^ Math.imul(1+(index>>1),0x50414952));
+      const touch = random(this.seed ^ 0x53544943 ^ Math.imul(index+1,0x48544950));
+      const snares = hits.filter(e=>e.notes[0].kind==='snare');
+      const answer = index % 2;
+      const accent = (Math.floor(shape()*4) + 2*answer) % 4;
+      const lift = index % 4 === 1 || index % 4 === 3 && shape()<.65;
+      const openTick = lift ? (shape()<.5 ? 6 : 14) : -1;
+      // Ticks are sixteenths. A half tick is a thirty-second grace stroke.
+      const ticks = new Set([1,3,5,7,9,11,13,15]);
+      if (index % 4 === 2) { ticks.delete(5); ticks.delete(7); }
+      if (lift) { ticks.delete(openTick-1); ticks.add(openTick); }
+      if (index % 4 === 3) {
+        const reply = openTick===14 ? 3 : 11;
+        ticks.add(reply-.5);
+        ticks.add(reply-1);
+      }
+      if (index % 8 === 7) { ticks.delete(9); ticks.delete(13); }
+      const result=hits.filter(e=>e.notes[0].kind!=='hat');
+      for (const tick of [...ticks].sort((a,b)=>a-b)) {
+        const phase=(tick%2)/2;
+        const step=tick/4+(swing-.5)*Math.min(phase,1-phase);
+        const at=plan.at+step*beat;
+        const open=tick===openTick, close=lift && tick===openTick+1;
+        const grace=!Number.isInteger(tick);
+        const near=snares.some(e=>Math.abs(e.at-at)<.055);
+        const strong=!near && !grace && !close && (open || tick===4*accent+1 || tick===4*((accent+1)%4)+3);
+        const velocity=grace ? .21 : near ? .25 : strong ? .87+.12*touch() : .40+.21*touch();
+        const duration=open ? .43*beat : grace ? .018 : close ? .029 : (.036+.022*touch());
+        result.push({id:++this.kitSequence,at,performer:this.drummer.id,
+          seed:Math.floor(touch()*4294967296),
+          hatShade:Math.sin((at-this.origin)*Math.PI*2/73+(this.seed%997)/997*Math.PI*2),
+          notes:[{kind:'hat',bpm:w.bpm,duration,velocity,open,choke:.012,pan:.2,
+            cutoff:open ? 11300 : strong ? 11800 : 9800,
+            accentGain:strong ? (open ? 1.35 : 2.1) : 1,windowGain:1}]});
+      }
+      return result;
+    }
     planDrumBar(w) {
       const first = this.kitPending.length;
       super.planDrumBar(w);
@@ -4183,7 +4224,7 @@
         clamp((plan.at - w.fadeStart) / (exit - w.fadeStart), 0, 1);
       const rng = random(this.seed ^ 0x534e4152 ^ Math.imul(index+1,0x50485241));
       const swing = .54 + .02 * random(this.seed ^ 0x5357494e)();
-      const hits = this.kitPending.slice(first).filter(e => {
+      let hits = this.kitPending.slice(first).filter(e => {
         const note = e.notes[0];
         if (note.kind === 'snare') return false;
         if (note.kind === 'kick' && index % 16 === 15) return false;
@@ -4241,6 +4282,7 @@
           }
         }
       } else if (fade < .75 || index % 2 === 0) add(3,.44);
+      if (fade === 0 && remaining >= 1) hits = this.articulateHats(hits,plan,w,index,swing);
       this.kitPending.splice(first,this.kitPending.length-first,...hits.sort((a,b)=>a.at-b.at||a.id-b.id));
       const steps = kind => hits.filter(e=>e.notes[0].kind===kind).map(e=>(e.at-plan.at)/beat);
       Object.assign(plan,{backbeatBar:index,swing,kickSteps:steps('kick'),dryHatSteps:steps('hat'),snareSteps:steps('snare')});
