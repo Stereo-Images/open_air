@@ -2379,9 +2379,9 @@ test('format-51 restores the exact format-49 bell, organ, bass, drums and room a
  assert.deepEqual(renders[1],renders[0]);
 });
 
-for(const version of [59,60,61]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
+for(const version of [59,60,61,62]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
  const core=require('../modular-core');
- const ensemble=new (version===59?core.OpeningStudyEnsemble:version===60?core.FreeStudyEnsemble:core.PulseStudyEnsemble)({seed:42,tone:121,now:0});
+ const ensemble=new (version===59?core.OpeningStudyEnsemble:version===60?core.FreeStudyEnsemble:version===61?core.PulseStudyEnsemble:core.BackbeatStudyEnsemble)({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++) ensemble.join('w'+i,{seed:81+i*136,length:'long',now:0});
  for(let i=0;i<194;i++) ensemble.plan(i/5);
  const score=core.validateScore(ensemble.snapshot(40));

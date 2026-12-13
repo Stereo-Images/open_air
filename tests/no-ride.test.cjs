@@ -62,13 +62,13 @@ test('ordinary Play can generate the current Luminous arrangement through the no
  const clients=Array.from({length:4},()=>connect('melodic'));clients.push(connect('drummer'));
  const host=clients[0];host.send({type:'play',tone:121,seed:42});
  host.send({type:'performance',request:1});const recipe=host.messages.find(m=>m.type==='recipe').recipe;
- assert.equal(recipe.planner,'pulse-study');assert.equal(draws.length,0);
+ assert.equal(recipe.planner,'backbeat-study');assert.equal(draws.length,0);
  for(let i=0;i<4600;i++){now=i/5;host.send({type:'ping'});tick();}
  host.send({type:'score',request:2});const score=host.messages.findLast(m=>m.type==='score').score;
  assert.ok(!host.messages.some(m=>m.type==='error'));
  // Only window names differ between a real room and the saved export recipe.
  const names=new Map([...recipe.players.map((p,i)=>[p.id,'w'+i]),[recipe.drummer.id,'d']]);
  const normalized=core.validateScore({...score,events:score.events.map(e=>({...e,performer:names.get(e.performer)}))});
- assert.equal(normalized.version,61);
- assert.deepEqual(normalized,run(make(42,"long",4,121,core.PulseStudyEnsemble)));
+ assert.equal(normalized.version,62);
+ assert.deepEqual(normalized,run(make(42,"long",4,121,core.BackbeatStudyEnsemble)));
 });
