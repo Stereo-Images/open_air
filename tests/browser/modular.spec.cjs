@@ -273,7 +273,7 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const scoreFile = await downloading;
   const scoreBytes = await fs.readFile(await scoreFile.path());
   const score = validateScore(JSON.parse(scoreBytes.toString('utf8')));
-  expect(score.version).toBe(64);
+  expect(score.version).toBe(65);
   expect(new Set(score.events.map(e => e.performer)).size).toBe(5);
   const kinds = new Set(score.events.flatMap(e => e.notes.map(n => n.kind)));
   expect(kinds.has('ride')).toBe(false);
@@ -284,6 +284,7 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const bells = score.events.filter(e => e.notes[0].kind === 'bell');
   const returned = score.events.find(e => e.bassReturn);
   expect(returned).toBeTruthy();
+  for (const kind of ['kick','hat']) expect(score.events.some(e=>e.chordAccent && e.notes[0].kind===kind && Math.abs(e.time-returned.time)<1e-7)).toBe(true);
   const bpm = score.events.filter(e => e.notes[0].kind === 'hat' && e.time <= returned.time).at(-1).notes[0].bpm;
   const start = returned.time - 18 * 240 / bpm;
   expect(score.events.filter(e => e.notes[0].kind === 'bass' && e.time >= start - 1e-7 && e.time < returned.time - 1e-7)).toEqual([]);

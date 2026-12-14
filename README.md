@@ -24,7 +24,7 @@ Use the same desktop browser, profile, and site for all windows. Root tuning is 
 
 ## Opening phrases
 
-New performances use **score format 64**. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
+New performances use **score format 65**. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
 
 Each Long opening takes six to twelve gestures from the earlier four-part bell and organ generator. The ensemble seed determines the melodic line, supporting harmony and intervals between attacks. A separate draw can thin one later gesture to bell and organ alone. Some phrases finish before that happens.
 
@@ -66,7 +66,7 @@ Over 64 beats, the kick rate falls continuously from full to half speed while th
 
 ## Backbeat
 
-After the sixteen-bar transition, a muted snare enters on beat four. Eight bars later it plays on two and four, with a little more weight on four. Seeded two-bar phrases answer offbeat accents with softer pickups and displaced backbeats. Some second beats arrive early or late, and the occasional fourth beat arrives half a beat early. The quiet sixteenths swing with the hats. Each eighth bar leaves out a backbeat. Each sixteenth bar drops the kick for a measure.
+After the sixteen-bar transition, a muted snare enters on beat four. Eight bars later it plays on two and four, with a little more weight on four. Seeded two-bar phrases answer offbeat accents with softer pickups and displaced backbeats. Some second beats arrive early or late, and the occasional fourth beat arrives half a beat early. The quiet sixteenths swing with the hats. Each eighth bar leaves out a backbeat. Each sixteenth bar drops the regular kick pattern for a measure; a genuine chord change can still receive its arrival accent.
 
 The hats lead the groove after the tempo change. A moving pair of accents crosses the two-bar phrases. Soft tip strokes give way to brighter attacks, a partly open hat closes on the following sixteenth, and a short burst of thirty-seconds answers every fourth bar. Hats near a snare hit pull back. At faster tempos the player leaves out one or two light strokes to keep space between accents. Swing ranges from 54% to 56% according to the ensemble seed. The kick and central backbeat anchors stay on the grid. Ghost notes disappear as the groove thins, and swing relaxes before the last hat echoes.
 
@@ -80,7 +80,15 @@ The kick slows to half speed while the hats double at the same linear rates as b
 
 This is ordinary behavior across seeds and routes, including Luminous Seed 42, with no special arrangement for that seed. Without a drummer, the pitched ensemble continues uninterrupted. Solo performances keep their single instrument; smaller groups keep their existing supporting voices.
 
-New performances use format 64 and mark the returning bass note with `bassReturn: true`. The rest is encoded by omitting bass attacks, so no global pitched or reverb fade is needed in live playback, replay or export. Saved format 63 scores retain their percussion clearing, and format 62 scores retain their exposed bell passage and saved tuning.
+Formats 64 and 65 mark the returning bass note with `bassReturn: true`. The rest is encoded by omitting bass attacks, so no global pitched or reverb fade is needed in live playback, replay or export. Saved format 63 scores retain their percussion clearing, and format 62 scores retain their exposed bell passage and saved tuning.
+
+## Chord arrivals
+
+During active grooves in both Short and Long, a genuine change of harmony receives one kick and a short closed hi-hat together. Revoicings of the same chord do not trigger this accent. The bass return after the two settled bars also receives the pair. Chord timing, melody, organ swells, bass envelopes and the underlying half-time pulse retain their existing clocks.
+
+An existing kick within 120 ms is reused, with nearby duplicate kicks removed. The closed hat replaces strokes within half a beat around the arrival, leaving room for the marker and keeping the rest of the syncopated hat phrase intact. These are ordinary generated kit notes: they retain the muted kick, quiet hat mix, saturation, drummer level and echo paths. The organ and its room are never ducked.
+
+The sixteen-bar linear transition, the first groove's full-bar turnaround rests, and the closing percussion dissolution receive no new accents. The transition therefore retains its exact kick and hat timing. New performances use score format 65; saved format 64 scores and recipes keep their previous arrangement. The rule applies across seeds and all three harmony routes, including Luminous Seed 42.
 
 ## Percussion ending and subtle hat shading
 
@@ -102,7 +110,7 @@ The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its uppe
 
 Eight alternating hat echoes retain their dotted-eighth timing and 38% feedback-equivalent decay. They branch before the new dry gains, making the immediate hits more prominent relative to their echoes. The drummer's **0–100%** level controls the whole kit and echoes together over a **20 ms** ramp. Without a drummer, the pitched ensemble continues alone.
 
-Formats 59–64 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
+Formats 59–65 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
 
 Dry hats retain the slow 40–80 second drift around 10 kHz with Q 0.65.
 
