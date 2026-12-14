@@ -273,16 +273,25 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const scoreFile = await downloading;
   const scoreBytes = await fs.readFile(await scoreFile.path());
   const score = validateScore(JSON.parse(scoreBytes.toString('utf8')));
-  expect(score.version).toBe(61);
+  expect(score.version).toBe(66);
   expect(new Set(score.events.map(e => e.performer)).size).toBe(5);
   const kinds = new Set(score.events.flatMap(e => e.notes.map(n => n.kind)));
   expect(kinds.has('ride')).toBe(false);
   for (const kind of ['bell', 'organ', 'bass', 'kick', 'hat']) expect(kinds.has(kind)).toBe(true);
-  for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'ride', 'kit-stop', 'kit-level']).toContain(kind);
+  for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'ride', 'kit-stop', 'kit-level', 'pitch-rest']).toContain(kind);
   // The final figure leaves a breath while the accompaniment finishes its hold.
   expect(Math.max(...score.events.map(e => e.time + e.notes[0].duration))).toBeGreaterThanOrEqual(100);
+  const bells = score.events.filter(e => e.notes[0].kind === 'bell');
+  const returned = score.events.find(e => e.bassReturn);
+  expect(returned).toBeTruthy();
+  for (const kind of ['kick','hat']) expect(score.events.some(e=>e.chordAccent && e.notes[0].kind===kind && Math.abs(e.time-returned.time)<1e-7)).toBe(true);
+  const bpm = score.events.filter(e => e.notes[0].kind === 'hat' && e.time <= returned.time).at(-1).notes[0].bpm;
+  const start = returned.time - 18 * 240 / bpm;
+  expect(score.events.filter(e => e.notes[0].kind === 'bass' && e.time >= start - 1e-7 && e.time < returned.time - 1e-7)).toEqual([]);
+  expect(score.events.filter(e => e.notes[0].kind === 'organ' && e.time >= start && e.time < returned.time).length).toBeGreaterThan(3);
+  expect(score.events.some(e => e.notes[0].kind === 'pitch-rest' || e.softOpenToll)).toBe(false);
   let last, repeated = 0;
-  for (const event of score.events.filter(e => e.notes[0].kind === 'bell')) {
+  for (const event of bells) {
     const f = event.notes[0].freq;
     repeated = f === last ? repeated + 1 : 1; last = f;
     expect(repeated).toBeLessThanOrEqual(4);
@@ -874,3 +883,5 @@ test('native muted kick reduces sustained body while retaining attack contrast a
  console.log('Muted kick comparison',{rendered,bodyChangeDb,contrastChangeDb});
  expect(bodyChangeDb).toBeLessThan(-4);expect(bodyChangeDb).toBeGreaterThan(-16);expect(contrastChangeDb).toBeGreaterThan(2);
 });
+
+
