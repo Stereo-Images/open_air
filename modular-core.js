@@ -3,7 +3,7 @@
  * This has its own score version and does not change solo engines 1 or 3. */
 (function(root) {
   "use strict";
-  const VERSION = 65;
+  const VERSION = 66;
   const BELL_PROFILES = Object.freeze([
     { ratio: 2.00, index: 0.85, cutoff: 4.8, spread: 1.2, balance: 0.72 },
     { ratio: 2.73, index: 1.15, cutoff: 4.2, spread: 2.4, balance: 0.62 },
@@ -4536,6 +4536,45 @@
     snapshot(now) { return {...super.snapshot(now),version:65}; }
   }
 
+  // An eighth-note floor keeps the settled groove legible. Soft sixteenths
+  // skip around that floor; the closed strokes also choke the open hats.
+  class SkitterStudyEnsemble extends ChordAccentStudyEnsemble {
+    articulateHats(hits, plan, w, index, swing) {
+      const beat=60/w.bpm;
+      const fadeStart=Math.min(w.fadeStart??Infinity,w.nominalEnd-(this.form.short?8:12)*4*beat);
+      if(plan.at+4*beat>fadeStart+1e-7)return super.articulateHats(hits,plan,w,index,swing);
+      plan.skitter=true;
+      const rng=random(this.seed^0x534b4954^Math.imul(index+1,0x48415453));
+      const phrase=random(this.seed^0x534b5048^Math.imul(1+(index>>1),0x50414952));
+      const snares=hits.filter(e=>e.notes[0].kind==='snare');
+      const ticks=[0,2,4,6,8,10,12,14];
+      // Faster tempos keep a short pickup once per four bars. Slower ones
+      // answer every second bar with two quiet, swung sixteenth strokes.
+      if(index%4===3)ticks.push(15);
+      if(w.bpm<122 && index%2===1) {
+        ticks.push(phrase()<.5?3:7);
+        if(index%4!==3)ticks.push(11);
+      }
+      const result=hits.filter(e=>e.notes[0].kind!=='hat');
+      for(const tick of ticks.sort((a,b)=>a-b)) {
+        const ghost=tick%2===1,open=!ghost&&tick%4===2;
+        const step=tick/4+(ghost?(swing-.5)*.5:0),at=plan.at+step*beat;
+        const near=snares.some(e=>Math.abs(e.at-at)<.055);
+        const weight=tick===0?.68:tick===8?.61:.51;
+        const velocity=(ghost?.19:open?.34:weight)+rng()*(ghost?.035:open?.06:.07);
+        result.push({id:++this.kitSequence,at,performer:this.drummer.id,
+          seed:Math.floor(rng()*4294967296),
+          hatShade:Math.sin((at-this.origin)*Math.PI*2/73+(this.seed%997)/997*Math.PI*2),
+          notes:[{kind:'hat',bpm:w.bpm,duration:open?.56*beat:ghost?.025:.043,
+            velocity:Math.max(.15,velocity*(near?.72:1)),open,choke:.012,pan:.2,
+            cutoff:open?10000:ghost?9200:9800,accentGain:!ghost&&!open&&tick%8===0?1.35:1,windowGain:1}]});
+      }
+      return result;
+    }
+    exportRecipe() { return {...super.exportRecipe(),planner:'skitter-study'}; }
+    snapshot(now) { return {...super.snapshot(now),version:66}; }
+  }
+
   class GranularLeadOrganEnsemble extends ScaleLeadOrganEnsemble {
     constructor(options) {
       super(options);
@@ -4600,12 +4639,12 @@
     return Math.min(full, Math.max(minimumFrames, last + 1 + Math.ceil(sampleRate * 2)));
   }
   function validateScore(input) { return validateScoreInternal(input); }
-  function validateScoreInternal(input, modernKit = false, warmBed = false, clearing = false) {
+  function validateScoreInternal(input, modernKit = false, warmBed = false, clearing = false, skitter = false) {
     const fail = () => { throw Error("This is not a supported Open Modular score."); };
     const number = (n, min, max) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
     const seed = n => number(n, 0, 4294967295) && Number.isInteger(n);
-    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65].includes(input?.version)) {
-      const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version >= 45, input.version === 48, input.version === 63);
+    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66].includes(input?.version)) {
+      const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version >= 45, input.version === 48, input.version === 63, input.version === 66);
       if (input.version >= 51 && clean.events.some(event => event.notes.some(note => note.kind === 'ride'))) fail();
       return { ...clean, version: input.version, events: clean.events.map((event, index) => {
         const m = input.events[index].spectralMotion;
@@ -4615,7 +4654,7 @@
         if (source.softOpenToll !== undefined &&
             (input.version < 62 || source.softOpenToll !== true || event.notes[0].kind !== 'bell')) fail();
         if (source.bassReturn !== undefined && (input.version < 64 || source.bassReturn !== true || event.notes[0].kind !== 'bass')) fail();
-        if (source.chordAccent !== undefined && (input.version !== 65 || source.chordAccent !== true || !['kick','hat'].includes(event.notes[0].kind))) fail();
+        if (source.chordAccent !== undefined && (input.version < 65 || source.chordAccent !== true || !['kick','hat'].includes(event.notes[0].kind))) fail();
         let tollVariation;
         if (source.tollVariation !== undefined) {
           const v=source.tollVariation;
@@ -4659,7 +4698,7 @@
           !Array.isArray(e.notes) || !e.notes.length || e.notes.length > (input.version >= 9 ? 6 : 2)) fail();
       previous = e.time;
       while (attacks.length && attacks[0] <= e.time - 60) attacks.shift();
-      if (attacks.length >= (input.version >= 31 ? modernKit ? 480 : 360 : input.version >= 18 ? 300 : input.version >= 4 ? MAX_ATTACKS : input.version === 3 ? 64 : 15)) fail();
+      if (attacks.length >= (input.version >= 31 ? modernKit ? (skitter ? 560 : 480) : 360 : input.version >= 18 ? 300 : input.version >= 4 ? MAX_ATTACKS : input.version === 3 ? 64 : 15)) fail();
       attacks.push(e.time);
       const notes = e.notes.map((n, j) => {
         if (clearing && n?.kind === 'pitch-rest') {
@@ -4872,7 +4911,7 @@
       ...(input.version>=39?{masterBpm:input.masterBpm}:{}),events };
   }
   const api = { VERSION, BELL_PROFILES, MAX_MEMBERS, MAX_UPPER_VOICES, MAX_BELL_ATTACKS, BELL_FLOOR, BELL_CEILING, BASS_FLOOR, BASS_CEILING, bassFloor, validTone, SCORE_SECONDS, MIN_BPM, MAX_BPM, MAX_ATTACKS, MAX_EVENTS, TAIL, roomSeconds, roomProfile, CHORDS, BASS_FAMILIES, ALIGNMENT_WINDOW, ALIGNMENT_RELEASE, ALIGNMENT_COOLDOWN, ENVELOPE_CONTRAST_WINDOW, clock, random, bellEnvelope,
-    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, BackbeatStudyEnsemble, ClearingStudyEnsemble, BassReturnStudyEnsemble, ChordAccentStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
+    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, BackbeatStudyEnsemble, ClearingStudyEnsemble, BassReturnStudyEnsemble, ChordAccentStudyEnsemble, SkitterStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OpenModular = api;
 })(globalThis);

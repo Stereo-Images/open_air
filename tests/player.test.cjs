@@ -2492,15 +2492,15 @@ test('format 63 clears pitched dry and wet tails identically live and offline wh
 });
 
 
-for (const version of [64,65]) test(`format ${version} retains instrument signal chains live and offline with an uninterrupted room`,async()=>{
- const core=require('../modular-core'),Planner=version===65?core.ChordAccentStudyEnsemble:core.BassReturnStudyEnsemble;
+for (const version of [64,65,66]) test(`format ${version} retains instrument signal chains live and offline with an uninterrupted room`,async()=>{
+ const core=require('../modular-core'),Planner=version===66?core.SkitterStudyEnsemble:version===65?core.ChordAccentStudyEnsemble:core.BassReturnStudyEnsemble;
  const e=new Planner({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++)e.join('w'+i,{seed:81+i*136,length:'short',now:0});
  e.join('d',{seed:91,role:'drummer',level:1,length:'short',now:0});
  for(let i=0;i<1000&&e.members.size;i++)e.plan(i/5);
  const whole=core.validateScore(e.snapshot(200)),returned=whole.events.find(e=>e.bassReturn),start=e.drumWindows.at(-1).bassBreak.start-e.events[0].at;
  const examples=['organ','bell'].map(kind=>whole.events.find(e=>e.notes[0].kind===kind&&e.time>=start));examples.push(returned);
- if(version===65)for(const kind of ['kick','hat'])examples.push(whole.events.find(e=>e.chordAccent&&e.notes[0].kind===kind));
+ if(version>=65)for(const kind of ['kick','hat'])examples.push(whole.events.find(e=>e.chordAccent&&e.notes[0].kind===kind));
  const score={...whole,events:examples.map((e,i)=>({...e,time:i+1}))};
  const legacy={...score,version:61,events:score.events.map(({bassReturn,chordAccent,...e})=>e)};
  const live=modularAudioHarness(),offline=modularAudioHarness(),prior=modularAudioHarness();
