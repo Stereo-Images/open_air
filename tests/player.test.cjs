@@ -198,6 +198,54 @@ function modularAudioHarness() {
   return h;
 }
 
+test('live mixer gates both organ paths and all drum echoes without muting the bass or restarting notes', async () => {
+  const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
+  const {PulseStudyEnsemble} = h.sandbox.OpenModular;
+  const e = new PulseStudyEnsemble({seed:42, tone:121, now:0});
+  for (const [id, seed] of [['a',81],['b',217]]) e.join(id, {seed, length:'long', now:0});
+  e.join('kit', {role:'drummer', seed:91, length:'long', level:0.7, now:0});
+  for (let i = 0; i < 900; i++) e.plan(i/5);
+  const events = ['organ','bass','hat'].map(kind => e.events.find(ev => ev.notes[0].kind === kind));
+  assert.equal(events[0].performer, events[1].performer);
+  await audio.start(42);
+  const ctx = h.contexts[0], bus = h.api.state().bus;
+  const mix = off => audio.setMix(['a','b','bass','kit'].map(id => ({
+    id, kind: id === 'kit' ? 'drums' : null, audible: !off.includes(id), mode: off.includes(id) ? 'mute' : null
+  })));
+  mix([]);
+  assert.ok(audio.scheduleBatch(events.map(event => ({...event, at:1}))));
+  const reaches = (from, to, blocked, seen = new Set()) => {
+    if (from === to) return true;
+    if (seen.has(from) || from === blocked) return false;
+    seen.add(from);
+    return from.connections?.some(next => reaches(next, to, blocked, seen));
+  };
+  const organ = bus.channels.get('a'), kit = bus.channels.get('kit'), bass = bus.channels.get('bass');
+  const echoes = ctx.nodes.filter(n => n.kind === 'delay' && n.delayTime.value > 0.1);
+  assert.ok(echoes.length);
+  for (const echo of echoes) {
+    assert.ok(reaches(echo, kit.dry));
+    assert.ok(!reaches(echo, bus.masterInput, kit.dry));
+  }
+  const air = ctx.nodes.find(n => n.kind === 'bufferSource' && n.loop);
+  assert.ok(reaches(air, organ.wet));
+  assert.ok(!reaches(air, bus.reverbSend, organ.wet));
+  const sources = ctx.nodes.length;
+  h.advance(1.1);
+  mix(['a', 'kit']);
+  for (const node of [organ.dry, organ.wet, kit.dry]) {
+    const [method, target, time] = node.gain.events.at(-1);
+    assert.equal(method, 'ramp'); assert.equal(target, 0);
+    assert.ok(Math.abs(time - ctx.currentTime - .02) < 1e-7);
+  }
+  for (const node of [bass.dry, bass.wet]) assert.equal(node.gain.events.length, 0);
+  mix([]);
+  assert.equal(ctx.nodes.length, sources);
+  assert.equal(organ.dry.gain.events.at(-1)[1], 1);
+  audio.stop(); h.advance(.2);
+  assert.equal(h.api.state().nodes, 0);
+});
+
 for(const version of [39,40])test(`format-${version} FM transients, wet motion and grooming agree in live/export`,async()=>{
  const score=require('./fixtures/dub-score.cjs')(version),live=modularAudioHarness(),offline=modularAudioHarness();
  await live.sandbox.OpenModularAudio.start(42,version);

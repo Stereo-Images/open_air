@@ -86,6 +86,68 @@ test('one Play synchronizes four players with the reference bell and organ arran
   for(const page of pages)await expect(page.locator('#ensembleStatus')).toHaveText('Ready for a voice.');
 });
 
+test('live mix follows individual players across windows and keeps the automatic bass independent', async ({page, context}) => {
+  const room = 'player-mix';
+  await open(page, room);
+  await page.locator('#modularLength').selectOption('long');
+  const other = await context.newPage();
+  await open(other, room);
+  const drummer = await context.newPage();
+  await drummer.goto('/modular.html?room=' + room + '&role=drummer');
+  const button = (p, name) => p.getByRole('button', {name, exact: true});
+  const pressed = (p, name, on = true) => expect(button(p, name)).toHaveAttribute('aria-pressed', String(on));
+  await expect(drummer.locator('.mix-name')).toHaveText(['Player 1','Player 2','Bass','Drums · Here']);
+  await drummer.locator('#drummerLevel').fill('35');
+  await button(other, 'Mute Player 1').press('Space');
+  await pressed(page, 'Mute Player 1');
+  await page.locator('#modularPlay').click();
+  await expect(other.locator('.mix-part').first()).toContainText('Organ');
+  await expect(other.locator('.mix-part').nth(1)).toContainText('Bell');
+  await expect(other.locator('.mix-part').nth(2)).toContainText('Hz');
+  await expect(other.locator('.mix-part').last()).toContainText('Level 35%');
+  await pressed(other, 'Mute Player 1');
+  await expect(button(other, 'Mute Player 1')).toBeFocused();
+  // Read the real signal feeding the speaker, including any residual reverb.
+  await page.evaluate(() => {
+    const p = modularProbe, ctx = p.contexts[0];
+    const meter = ctx.createAnalyser();
+    p.edges.find(edge => edge.destination === ctx.destination).source.connect(meter);
+    p.peak = () => {
+      const samples = new Float32Array(meter.fftSize);
+      meter.getFloatTimeDomainData(samples);
+      return Math.max(...samples.map(Math.abs));
+    };
+  });
+  const peak = () => page.evaluate(() => modularProbe.peak());
+  await button(page, 'Solo Bass').click();
+  await expect.poll(peak).toBeGreaterThan(0.00001);
+  await button(drummer, 'Solo Drums').click();
+  await pressed(page, 'Solo Drums');
+  await pressed(other, 'Solo Bass');
+  await button(page, 'Solo Bass').click();
+  await pressed(other, 'Solo Bass', false);
+  // No drums play in the long opening. Solo must also suppress the room tail.
+  await expect.poll(peak).toBeLessThan(0.000001);
+  await button(page, 'Mute Drums').click();
+  await pressed(drummer, 'Solo Drums', false);
+  await pressed(drummer, 'Mute Drums');
+  await pressed(drummer, 'Mute Player 1');
+  await expect.poll(peak).toBeGreaterThan(0.00001);
+  await drummer.locator('#resetMix').click();
+  await expect(page.locator('#resetMix')).toBeDisabled();
+  await expect(drummer.locator('#drummerLevel')).toHaveValue('35');
+  await button(page, 'Solo Player 2').click();
+  await pressed(other, 'Solo Player 2');
+  await other.close();
+  await expect(page.locator('#resetMix')).toBeDisabled();
+  await expect(page.locator('.mix-name')).toHaveText(['Player 1 · Here','Drums']);
+  await expect(page.locator('.mix-quiet')).toHaveCount(0);
+  await button(page, 'Mute Drums').click();
+  await page.locator('#modularStop').click();
+  await pressed(drummer, 'Mute Drums', false);
+  expect(await page.evaluate(() => modularProbe.errors)).toEqual([]);
+});
+
 test('repeated Open clicks launch distinct silent players in one room and keep the launcher available', async ({ page }) => {
   await page.goto('/?room=launcher-ensemble');
   const launch = page.getByRole('button', { name: 'Open', exact: true });

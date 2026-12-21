@@ -2453,8 +2453,70 @@
       if (bridgeAudioEl) bridgeAudioEl.play().catch(() => {});
       return true;
     }
+    function fade(param, target, now) {
+      if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now);
+      else {
+        const level = param.value;
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(level, now);
+      }
+      param.linearRampToValueAtTime(target, now + 0.02);
+    }
+    // Monitor the live ensemble only. Route held, queued and future notes
+    // through the same gains, including organ air and the whole drum delay.
+    function setMix(rows) {
+      if (!bus || !isPlaying || sessionSnapshot) return;
+      const now = audioContext.currentTime;
+      const channels = bus.channels ??= new Map();
+      const solo = rows.some(row => row.mode === 'solo');
+      for (const row of rows) {
+        if (channels.has(row.id)) continue;
+        const sendTo = destination => {
+          const node = trackNode(audioContext, audioContext.createGain());
+          node.gain.value = row.audible ? 1 : 0;
+          node.connect(destination);
+          return node;
+        };
+        channels.set(row.id, {dry: sendTo(bus.masterInput), wet: sendTo(bus.reverbSend),
+          audible: row.audible, until: 0});
+      }
+      for (const [id, channel] of channels) {
+        const row = rows.find(r => r.id === id);
+        // Previously dispatched sounds of a departing player may ring out.
+        if (!row && now >= channel.until) {
+          for (const node of [channel.dry, channel.wet]) {
+            node.disconnect();
+            activeNodes.delete(node);
+          }
+          channels.delete(id);
+          continue;
+        }
+        const audible = row ? row.audible : channel.audible && !solo;
+        if (channel.audible === audible) continue;
+        channel.audible = audible;
+        fade(channel.dry.gain, audible ? 1 : 0, now);
+        fade(channel.wet.gain, audible ? 1 : 0, now);
+      }
+      // Keep the original shared room. When only drums (or nothing) are
+      // selected, also silence the remaining pitched reverb.
+      const roomOn = rows.some(row => row.audible && row.kind !== 'drums');
+      if (roomOn !== (bus.roomOn ?? true)) {
+        fade(bus.reverbReturn.gain, roomOn ? REVERB_RETURN_LEVEL : 0, now);
+        bus.roomOn = roomOn;
+      }
+    }
+    function renderLive(ctx, output, event, group, at) {
+      if (!output.channels) return renderGroup(ctx, output.masterInput, output.reverbSend, group, at);
+      const note = group.notes[0];
+      const channel = output.channels.get(note.kind === 'bass' ? 'bass' : event.performer);
+      if (!channel) return;
+      const tail = note.kind === 'hat' ? 8 * 0.75 * note.kitBeat : 0;
+      channel.until = Math.max(channel.until, at + note.duration + tail + VOICE_SETTLE_SECONDS);
+      renderGroup(ctx, channel.dry, channel.wet, group, at);
+    }
     const api = Object.freeze({
       start,
+      setMix,
       stop() { stopAllManual(false); },
       state() { return { playing: isPlaying || isEndingNaturally, running: audioContext?.state === "running" }; },
       scheduleBatch(events) {
@@ -2465,7 +2527,7 @@
           if (request !== startRequest || !isPlaying || ctx !== audioContext || output !== bus || ctx.state !== "running") return false;
           const now = window.OpenModular.clock(), origin = ctx.currentTime;
           if (events.some(e => e.at - now < 0.03 || e.at - now > 5)) return false;
-          groups.forEach((group, i) => renderGroup(ctx, output.masterInput, output.reverbSend, group, origin + events[i].at - now));
+          groups.forEach((group, i) => renderLive(ctx, output, events[i], group, origin + events[i].at - now));
           return true;
         };
         return hasGranular(groups) ? prepareGranular(groups).then(schedule) : schedule();
@@ -2477,7 +2539,7 @@
         // Never replay a backlog or shift other voices to catch this one up.
         if (remaining < 0.03 || remaining > 5) return false;
         const origin = audioContext.currentTime + remaining;
-        renderGroup(audioContext, bus.masterInput, bus.reverbSend, planEvent(event, 0), origin);
+        renderLive(audioContext, bus, event, planEvent(event, 0), origin);
         return true;
       },
       async replay(input) {

@@ -6,7 +6,7 @@
   <title>Open Modular — Player</title>
   <meta name="description" content="Low bell phrases, soft organ chords, bass, and intermittent percussion." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="style.css?v=modular-9" />
+  <link rel="stylesheet" href="style.css?v=modular-10" />
 </head>
 <body class="player modular" data-modular="true">
   <main class="shell" aria-labelledby="modularTitle">
@@ -16,19 +16,18 @@
     <section aria-label="Ensemble controls" class="modular-controls">
       <div class="modular-settings">
         <div class="form-group">
-          <label for="modularLength">Performance length</label>
+          <label for="modularLength">Length</label>
           <select id="modularLength" aria-describedby="modularLengthHelp">
             <option value="short" selected>Short</option>
             <option value="long">Long</option>
           </select>
-          <p id="modularLengthHelp" class="revisit-help">New windows follow the active length setting. Change individual lengths while stopped.</p>
         </div>
         <div class="form-group">
-          <label for="modularTone">Root tone</label>
+          <label for="modularTone">Root tone (Hz)</label>
           <input id="modularTone" class="modular-tone" type="number" min="110" max="200" step="1" value="121" aria-describedby="modularRootHelp" />
-          <p id="modularRootHelp" class="revisit-help">Hz · The window where you press Play sets the root.</p>
         </div>
       </div>
+      <p class="revisit-help modular-setting-help"><span id="modularLengthHelp">Set each length before playing.</span> <span id="modularRootHelp">The window where you press Play sets the root.</span></p>
       <div class="modular-actions">
         <button id="modularPlay" class="btn" type="button" disabled>Play</button>
         <button id="modularStop" class="btn" type="button" disabled>Stop</button>
@@ -38,8 +37,25 @@
         <input id="drummerLevel" type="range" min="0" max="100" step="1" value="100" />
         <p class="revisit-help">100% gives the drums their full mix level. Lower it to taste, or set 0% to mute. Close this window to remove the drummer.</p>
       </div>
-      <button id="addDrummer" class="btn" type="button" disabled>Add drummer</button>
-      <button id="addWindow" class="btn" type="button" disabled>Add a window</button>
+      <section id="liveMix" aria-labelledby="mixTitle" aria-describedby="mixHelp" hidden>
+        <div class="mix-heading">
+          <h2 id="mixTitle">Live mix</h2>
+          <button id="resetMix" type="button" disabled>Reset mix</button>
+        </div>
+        <div id="mixRows"></div>
+        <template id="mixRow">
+          <div class="mix-row" role="group">
+            <div class="mix-label"><span class="mix-name"></span><span class="mix-part"></span></div>
+            <button type="button" class="btn" data-action="solo" aria-pressed="false">Solo</button>
+            <button type="button" class="btn" data-action="mute" aria-pressed="false">Mute</button>
+          </div>
+        </template>
+        <p id="mixHelp" class="revisit-help">Solo and Mute follow the player as parts change. Scores and WAVs keep all parts.</p>
+      </section>
+      <div class="modular-actions modular-add">
+        <button id="addDrummer" class="btn" type="button" disabled>Add drummer</button>
+        <button id="addWindow" class="btn" type="button" disabled>Add a window</button>
+      </div>
       <p id="ensembleStatus" class="revisit-help" role="status" aria-live="polite">Connecting…</p>
       <p id="windowStatus" class="revisit-help" role="status" aria-live="polite">Open your players, then press Play once to start them together.</p>
       <p id="audioHostStatus" class="revisit-help">One Play starts all open players in this room.</p>
@@ -66,7 +82,7 @@
     <footer id="credits"><div>By Aaron Koppel</div><div>Stereo Images, 2026</div></footer>
   </main>
   <script src="modular-core.js?v=modular-71"></script>
-  <script src="player.js?v=modular-71"></script>
-  <script src="modular-ui.js?v=modular-71"></script>
+  <script src="player.js?v=modular-71-mix1"></script>
+  <script src="modular-ui.js?v=modular-71-mix1"></script>
 </body>
 </html>
