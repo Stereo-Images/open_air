@@ -1423,6 +1423,97 @@
 
   // A quiet harmonic organ registration. Every stop shares one smooth
   // attack/hold/fade, with a subtle seeded detune movement and the shared room.
+  // A brief, original sung vowel. Synthesize the moving formants once, then
+  // read grains slowly through that recording. Align offsets to whole periods
+  // so the overlap preserves the written pitch. No microphone or sample files.
+  function vowelBuffer(ctx, note) {
+    const rate = Math.min(ctx.sampleRate, 48000);
+    const random = mulberry32(note.noiseSeed ^ 0x564F574C);
+    const frames = Math.ceil(rate * note.duration);
+    const buffer = ctx.createBuffer(2, frames, rate);
+    const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+    const weight = new Float32Array(frames);
+    const period = rate / note.freq;
+    const source = new Float32Array(Math.ceil(1.8 * rate));
+    const smooth = x => { x=clamp01(x); return x*x*(3-2*x); };
+    const resonance = (hz,center,width) => 1/(1+((hz-center)/width)**2);
+    // Harmonic source with breath, an open glottal pulse and two moving
+    // resonances. Keep the high formants soft relative to the first two.
+    const partials = Math.min(40,Math.floor(4400/note.freq));
+    const amplitudes = new Float32Array(partials);
+    const phases = Array.from(amplitudes,()=>.22*(random()-.5));
+    const table = new Float32Array(2048);
+    for (let i=0;i<table.length;i++) table[i]=Math.sin(2*Math.PI*i/table.length);
+    let breath = 0;
+    for (let k=0;k<source.length;k++) {
+      if (k%64===0) {
+        const t=k/source.length;
+        const open=smooth((t-.21)/.57);
+        const f1=420 + open*355 + 16*Math.sin(13*t);
+        const f2=810 + open*420 + 28*Math.sin(10*t+.35);
+        let energy=0;
+        for (let j=0;j<partials;j++) {
+          const hz=(j+1)*note.freq;
+          const level=(.22 + 2.7*resonance(hz,f1,102) + 1.85*resonance(hz,f2,135)
+            + .74*resonance(hz,2520+125*open,200) + .27*resonance(hz,3330,190)) /
+            Math.pow(j+1,.88);
+          amplitudes[j]=level;
+          energy+=level*level;
+        }
+        for (let j=0;j<partials;j++) amplitudes[j]*=.57/Math.sqrt(energy);
+      }
+      const phase = k/period;
+      let value=0;
+      for (let j=0;j<partials;j++)
+        value+=amplitudes[j]*table[Math.floor(2048*((j+1)*phase+phases[j])) & 2047];
+      breath=.81*breath+.19*(2*random()-1);
+      source[k]=value+.038*breath;
+    }
+
+    // Hann windows, 120–250 ms. A little asymmetry in the two channels
+    // comes from grain placement, never a detuned copy of the pitch.
+    const pan = note.pan || 0;
+    for (let at=-.22;at<note.duration;at+=.036+random()*.026) {
+      const first=Math.round(at*rate), size=Math.round((.12+.13*random())*rate);
+      const t=at+size/(2*rate);
+      const width=Math.min(4.5,note.duration*.42);
+      const mouth=smooth((t-note.change+width)/(width*1.45));
+      const read=rate*(.14 + .28*clamp01(t/note.duration) + .97*mouth + (random()-.5)*.08);
+      const offset=Math.round(Math.round((read-first)/period)*period + first);
+      const place=pan + .16*Math.sin(1.6*t) + .34*(random()-.5);
+      const l=Math.sqrt(1-place), r=Math.sqrt(1+place);
+      const level=.93+.12*random();
+      for (let j=Math.max(0,-first);j<size && first+j<frames;j++) {
+        const k=first+j;
+        const window=.5-.5*table[(Math.floor(j*2048/size)+512)&2047];
+        const v=source[offset+j]*window*level;
+        left[k]+=v*l; right[k]+=v*r; weight[k]+=window;
+      }
+    }
+    const attack=Math.min(1.65,note.duration*.26), release=Math.min(3.3,note.duration*.34);
+    for (let k=0;k<frames;k++) {
+      const t=k/rate;
+      const envelope=smooth(t/attack)*smooth((note.duration-t)/release);
+      const swell=.79+.17*Math.sin(Math.PI*t/note.duration)+.04*Math.sin(t*2.2);
+      const gain=envelope*swell*note.volume/Math.max(.01,weight[k]);
+      left[k]*=gain; right[k]*=gain;
+    }
+    return buffer;
+  }
+
+  function scheduleVowel(ctx,destination,wetSend,note,time) {
+    const source=trackNode(ctx,ctx.createBufferSource());
+    source.buffer=vowelBuffer(ctx,note);
+    const send=trackNode(ctx,ctx.createGain());
+    send.gain.value=.58;
+    source.connect(destination);
+    source.connect(send);
+    send.connect(wetSend);
+    source.start(time);
+    source.stop(time+note.duration);
+    registerVoice(ctx,[source,send],time+note.duration);
+  }
+
   function scheduleModularOrgan(ctx, destination, wetSend, note, time) {
     const nodes = [], own = node => { nodes.push(trackNode(ctx, node)); return node; };
     try {
@@ -1902,8 +1993,24 @@
         scheduleKit(ctx, master, note, time);
       } else if (note.kind === "bell") {
         scheduleNote(ctx, master, wetSend, note.freq, time, note.duration, note.volume, 0, 0, note);
+      } else if (note.kind === "vowel") {
+        scheduleVowel(ctx,master,wetSend,note,time);
       } else if (note.kind === "organ") {
-        scheduleModularOrgan(ctx, master, wetSend, note, time);
+        if (note.vowel) {
+          const hint=note.vowel.part==='hint';
+          const blend=trackNode(ctx,ctx.createGain());
+          const direct=trackNode(ctx,ctx.createGain());
+          for (const path of [blend,direct]) {
+            path.gain.setValueAtTime(1,time);
+            path.gain.linearRampToValueAtTime(hint?.82:.24,time+note.duration*.33);
+            path.gain.linearRampToValueAtTime(1,time+note.duration*.90);
+          }
+          direct.connect(master); blend.connect(wetSend);
+          scheduleModularOrgan(ctx,direct,blend,note,time);
+          registerVoice(ctx,[direct,blend],time+note.duration);
+          scheduleVowel(ctx,master,wetSend,{...note,...note.vowel,
+            volume:note.volume*(hint?.36:.88),pan:note.pan*.7},time);
+        } else scheduleModularOrgan(ctx, master, wetSend, note, time);
       } else if (note.kind === "granular") {
         scheduleGranularCloud(ctx, master, wetSend, note, time);
       } else {
@@ -2317,7 +2424,8 @@
       const snarePickup = version >= 54 && event.snarePickup === true;
       const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
       const fixedRoom = version >= 59;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61].includes(version);
+      const singing = version===67;
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2329,6 +2437,7 @@
         0.12 + color() * 0.06, 0.04 + color() * 0.025, 0.025 + color() * 0.015];
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
       return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
+        if (singing && note.kind==='vowel') return {...note,time,noiseSeed:event.seed};
         if(version>=40||reference)note={...note,motion:event.spectralMotion};
         if(version>=39&&(note.kind==='voice-damp'||note.dub))return {...note,time};
         if (note.kind === "kick" || note.kind === "hat" || note.kind === "snare" || note.kind === "ride" || (note.kind === "kit-stop" || note.kind === "kit-level")) return {...note,time,hatShade,hatResidue,noiseSeed:event.seed,deepKick,forwardKick,foregroundKit,mutedKick,quietHats,snarePickup,kitDub:version>=39,kitPolish:version>=34,kitGroove:version>=32,kit808:version>=30,kitDelay:version>=28,kitBeat:60/(note.bpm??window.OpenModular.STEADY_KIT_BPM??90)};
@@ -2341,6 +2450,7 @@
           : { kind: note.kind, freq: note.freq, time, duration: note.duration, volume: note.volume,
               detune: (random() - 0.5) * 8, pan: choosePan(spatial) };
         if (note.kind === "organ") {
+          if (singing && note.vowel) Object.assign(planned,{vowel:note.vowel,noiseSeed:event.seed});
           Object.assign(planned, { phaseRate: 0.008 + random() * 0.006, organHarmonics, organFilter });
           if (version >= 11) planned.organFX = {
             flangeRate: 1 / (180 + effects() * 120), flangeDirection: effects() < 0.5 ? -1 : 1,

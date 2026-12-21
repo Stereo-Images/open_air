@@ -335,12 +335,12 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const scoreFile = await downloading;
   const scoreBytes = await fs.readFile(await scoreFile.path());
   const score = validateScore(JSON.parse(scoreBytes.toString('utf8')));
-  expect(score.version).toBe(61);
+  expect(score.version).toBe(67);
   expect(new Set(score.events.map(e => e.performer)).size).toBe(5);
   const kinds = new Set(score.events.flatMap(e => e.notes.map(n => n.kind)));
   expect(kinds.has('ride')).toBe(false);
   for (const kind of ['bell', 'organ', 'bass', 'kick', 'hat']) expect(kinds.has(kind)).toBe(true);
-  for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'ride', 'kit-stop', 'kit-level']).toContain(kind);
+  for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'ride', 'kit-stop', 'kit-level', 'vowel']).toContain(kind);
   // The final figure leaves a breath while the accompaniment finishes its hold.
   expect(Math.max(...score.events.map(e => e.time + e.notes[0].duration))).toBeGreaterThanOrEqual(100);
   let last, repeated = 0;
@@ -935,4 +935,34 @@ test('native muted kick reduces sustained body while retaining attack contrast a
  const contrastChangeDb=10*Math.log10((rendered[1].attack/rendered[1].body)/(rendered[0].attack/rendered[0].body));
  console.log('Muted kick comparison',{rendered,bodyChangeDb,contrastChangeDb});
  expect(bodyChangeDb).toBeLessThan(-4);expect(bodyChangeDb).toBeGreaterThan(-16);expect(contrastChangeDb).toBeGreaterThan(2);
+});
+
+test('the starting player chooses the arrangement and a vocal score loads in the browser', async ({page,context})=>{
+  const peer=await context.newPage();
+  await open(page,'vocal-comparison');
+  await open(peer,'vocal-comparison');
+  await expect(page.locator('#arrangement')).toHaveValue('choir');
+  for (const option of ['melody','original','choir']) {
+    await page.locator('#arrangement').selectOption(option);
+    await page.locator('#modularPlay').click();
+    await expect(peer.locator('#arrangement')).toBeDisabled();
+    await expect(peer.locator('#arrangement')).toHaveValue(option);
+    await page.locator('#modularStop').click();
+    await expect(peer.locator('#arrangement')).toBeEnabled();
+  }
+  const note={kind:'vowel',part:'answer',freq:242,volume:.018,pan:0,change:1,duration:2};
+  const score={format:'open-modular',version:67,tone:121,seed:42,events:[{
+    performer:'a',time:0,seed:11,notes:[note],spectralMotion:{seed:42,clock:0,level:0,target:0}
+  }]};
+  await scoreControls(peer);
+  await peer.locator('#loadScore').setInputFiles({
+    name:'sung.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(score))
+  });
+  await peer.locator('#replayScore').click();
+  await expect.poll(()=>peer.evaluate(()=>modularProbe.edges.some(({source})=>
+    source instanceof AudioBufferSourceNode && source.buffer?.numberOfChannels===2 &&
+    source.buffer.duration===2 && source.buffer.getChannelData(0).some(x=>Math.abs(x)>.003)
+  ))).toBe(true);
+  expect(await peer.evaluate(()=>modularProbe.errors)).toEqual([]);
+  await peer.locator('#modularStop').click();
 });

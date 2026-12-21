@@ -4,7 +4,27 @@
 
 *Generative bell music by Aaron Koppel / Stereo Images.*
 
-**[Open the player](https://stereo-images.github.io/open_modular/)**
+**[Public player](https://stereo-images.github.io/open_modular/)**
+
+## Melody and choir experiment
+
+This branch adds an **Arrangement** menu to the desktop player. Run this branch locally to hear the experiment. The public player follows main.
+
+| Arrangement | What to listen for | Score format |
+| --- | --- | --- |
+| Original | The existing opening, ensemble and pulse study | 61 |
+| Melody | The bell leaves a phrase unfinished and supplies the missing note later | 67 |
+| Melody + choir | A sustained voice takes the same note and opens from “oh” to “ah” as the harmony moves beneath it | 67 |
+
+Choose the arrangement in the window where you press **Play**. Every new Play draws fresh seeds. For an exact comparison, use saved scores from the same ensemble recipe. Older pulse scores and recipes still play as written.
+
+Both lengths keep their free opening. The planner reads its intervals and rhythm, looks for a shared pitch between two later chords and shapes one line across the changing harmony. In Short, the voice answers in the open space after the groove. In Long, an organ briefly takes on a vowel color in the open space. The main answer waits until the second groove has settled. A second player can join the held note briefly. The closing reply belongs to the bell. With no drummer, the harmonic clock still leads the exchange.
+
+The voice comes from a synthesized vowel source. Overlapping 120–250 ms grains move through the source slowly, aligned to whole pitch periods. The shared mixer identifies the singing player as **Voice**. Its Solo and Mute controls cover the dry sound and room send. The browser generates the voice locally from the score.
+
+The experiment uses the main branch drum arrangement. Score format 67 leaves 62 through 66 available for the separate percussion work. The original Open player remains independent.
+
+## The ensemble
 
 One lead bell plays short, low-register phrases over softer organ voices and automatic bass. An optional drummer adds intermittent 808-style kick, hi-hats, occasional snare at 110–130 BPM. Warm, inviting harmony is the guiding reference: the bell-and-organ arrangement from the earlier 110–130 BPM version, rather than the later four-bell texture.
 
@@ -34,7 +54,7 @@ Changes fade over 20 ms. Muting a pitched player fades its direct sound and stop
 
 ## Opening phrases
 
-New performances use **score format 61**. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
+The original arrangement uses **score format 61**. Both new arrangements use **score format 67**. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
 
 Each Long opening takes six to twelve gestures from the earlier four-part bell and organ generator. The ensemble seed determines the melodic line, supporting harmony and intervals between attacks. A separate draw can thin one later gesture to bell and organ alone. Some phrases finish before that happens.
 
@@ -56,7 +76,7 @@ The luminous route retains the earlier I–ii–IV–vi direction. Dorian uses a
 
 The four slots alternate richer and sparser voicings. A sus2 slot has at most one organ voice beneath the bell, with no third or seventh added; bass can continue underneath. Rich slots vary between two and three organ voices as passes return, within the available pitch classes and register. Organ voicings omit the chord root and use the reference’s economical voice leading; thirds, sevenths and ninths emerge from those shells instead of forcing a ninth into every full voicing. Seventh chords naturally use fewer voices than ninth chords. The bass supplies the root or a planned inversion, and the lead can use the root melodically. Bass establishes the roots on the first pass, then occasionally uses a fifth or third in the same chord, held through that harmonic span; the borrowed chord keeps its root.
 
-After the opening, uneven chord lengths follow the beat grid. Short gives each chord one to three bell attacks and Long gives it three to six. Later recollections fit the opening figure to the current harmony.
+After the opening, uneven chord lengths follow the beat grid. In Original, Short gives each chord one to three bell attacks and Long gives it three to six. Later recollections fit the opening figure to the current harmony.
 
 The opening stays clear of the rhythmic filter sweep, which enters later with the drums.
 
@@ -104,7 +124,7 @@ Expand **Keep a performance** in a player to save the captured ensemble score, l
 
 Exports are **44.1 kHz, 16-bit stereo WAV**. Rendering retains the complete room, trimming only final padding below −80 dBFS with at least two seconds beyond the dry notes and the last above-threshold sample. Interior gaps are never trimmed. Supported browsers schedule long exports in small batches and release finished voices. Browsers without offline suspension schedule the score upfront; long exports still require substantial memory.
 
-Saved formats **1–18 and 22–60** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
+Saved formats **1–18 and 22–61** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
 
 ## Running locally
 

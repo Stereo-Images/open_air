@@ -2427,7 +2427,7 @@ test('format-51 restores the exact format-49 bell, organ, bass, drums and room a
  assert.deepEqual(renders[1],renders[0]);
 });
 
-for(const version of [59,60,61]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
+for(const version of [59,60,61,67]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
  const core=require('../modular-core');
  const ensemble=new (version===59?core.OpeningStudyEnsemble:version===60?core.FreeStudyEnsemble:core.PulseStudyEnsemble)({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++) ensemble.join('w'+i,{seed:81+i*136,length:'long',now:0});
@@ -2450,4 +2450,37 @@ for(const version of [59,60,61]) test('format '+version+' renders the same openi
  }
  ctx.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
  live.sandbox.OpenModularAudio.stop();live.advance(.2);
+});
+
+test('a single pitched vowel is seeded, windowed and follows the performing mix channel', async () => {
+  const h = modularAudioHarness(), audio=h.sandbox.OpenModularAudio;
+  const note = {kind:'vowel',part:'answer',freq:242,volume:.018,duration:3,change:1.8,pan:-.18};
+  const event={at:1,seed:211,performer:'voice',notes:[note]};
+  await audio.start(42,67);
+  const mix = audible=>audio.setMix([{id:'voice',kind:'vowel',audible,mode:audible?null:'mute'}]);
+  mix(true);
+  assert.ok(audio.scheduleBatch([event]));
+  const ctx=h.contexts[0], channel=h.api.state().bus.channels.get('voice');
+  const sources=()=>ctx.nodes.filter(n=>n.kind==='bufferSource' && n.buffer?.length===3*44100);
+  const [source]=sources();
+  assert.ok(source.connections.includes(channel.dry));
+  assert.ok(source.connections.some(s=>s.connections?.includes(channel.wet)));
+  const l=source.buffer.getChannelData(0), r=source.buffer.getChannelData(1);
+  assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite));
+  assert.ok(Math.abs(l[0])<1e-7 && Math.abs(l.at(-1))<1e-7);
+  assert.ok(l.some(n=>Math.abs(n)>.003));
+  assert.ok(l.some((n,j)=>Math.abs(n-r[j])>.0001));
+  const energy = frequency=>{
+    let a=0,b=0;
+    for (let i=22050;i<110250;i++) {
+      const angle=i*2*Math.PI*frequency/44100;
+      a+=l[i]*Math.cos(angle); b+=l[i]*Math.sin(angle);
+    }
+    return Math.hypot(a,b);
+  };
+  assert.ok(energy(242)>10*Math.max(energy(238),energy(246)));
+  mix(false);
+  for (const path of [channel.dry,channel.wet]) assert.equal(path.gain.events.at(-1)[1],0);
+  assert.ok(audio.scheduleBatch([{...event,at:4}]));
+  assert.deepEqual(sources()[1].buffer.getChannelData(0),l);
 });

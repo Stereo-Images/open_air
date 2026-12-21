@@ -59,7 +59,7 @@
           mixRows.set(key, row);
           container.insertBefore(row, container.children[index] || null);
         }
-        const part = kind === "organ" ? "Organ" : kind === "bell" ? "Bell" : "";
+        const part = kind === "vowel" ? "Voice" : kind === "organ" ? "Organ" : kind === "bell" ? "Bell" : "";
         const drumStatus = ensemble.audioHost && !ensemble.members.find(m => m.id === key)?.playing ? "Waiting · " : "";
         const detail = kind === "drums" ? drumStatus + "Level " + Math.round(level * 100) + "%" :
           frequency ? (part ? part + " · " : "") + frequency.toFixed(1) + " Hz" :
@@ -84,6 +84,8 @@
       $("modularPlay").classList.toggle("filled", joined || joining);
       $("modularTone").disabled = busy || ensemble.members.length > 0;
       $("modularLength").disabled = busy;
+      $("arrangement").disabled = busy;
+      if (ensemble.audioHost && ensemble.arrangement) $("arrangement").value = ensemble.arrangement;
       $("addWindow").disabled = !ready;
       $("addDrummer").disabled = !ready || drummer || ensemble.drummerAvailable || ensemble.members.some(m=>m.role==='Drummer');
       $("saveScore").disabled = !ready || !ensemble.notes;
@@ -103,7 +105,7 @@
       if (joined && me) message(me.role==='Drummer' ? (me.playing ? `Drumming · ${me.bpm} BPM` : "Listening. Waiting for the next drum passage.") : me.ending ? "Your final note is ringing out." : !part?.kind
         ? "Resting. This window will take its turn." :
         ensemble.texture === "granular" ? "Fragments of the recent bell melody." :
-        `${part.kind === 'organ' ? 'Organ voice' : 'Lead bell'}${ensemble.formSection ? ` · ${ensemble.formSection}` : ""} · ${ensemble.texture === "phrases" ? "Bell phrases" : `${ensemble.blockDuration} s chord`} · ${ensemble.harmony}${ensemble.tempo ? ` · ${ensemble.tempo} BPM` : ""} · ${part.frequency.toFixed(1)} Hz`);
+        `${part.kind === 'vowel' ? 'Wordless voice' : part.kind === 'organ' ? 'Organ voice' : 'Lead bell'}${ensemble.formSection ? ` · ${ensemble.formSection}` : ""} · ${ensemble.texture === "phrases" ? "Bell phrases" : `${ensemble.blockDuration} s chord`} · ${ensemble.harmony}${ensemble.tempo ? ` · ${ensemble.tempo} BPM` : ""} · ${part.frequency.toFixed(1)} Hz`);
       $("audioHostStatus").textContent = ensemble.audioHost === id
         ? "This window plays the whole ensemble. Keep it open."
         : ensemble.audioHost ? "Sound plays from the window where you pressed Play." : "One Play starts all open players in this room.";
@@ -137,7 +139,7 @@
     async function generatePerformance() {
       const recipe = await requestScore("performance");
       if (!recipe?.players?.length) throw Error("Start at least one player first.");
-      const planner = new Worker("modular-export-worker.js?v=modular-71");
+      const planner = new Worker("modular-export-worker.js?v=modular-82");
       try {
         return await new Promise((resolve, reject) => {
           planner.onmessage = ({ data }) => {
@@ -182,9 +184,10 @@
       update();
       try {
         const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-        if (!await audio.start(seed, window.OpenModular.VERSION) || request !== revision) return;
+        const arrangement = $("arrangement").value;
+        if (!await audio.start(seed, arrangement === 'original' ? 61 : window.OpenModular.VERSION) || request !== revision) return;
         configure();
-        post({ type: "play", tone, seed });
+        post({ type: "play", tone, seed, arrangement });
       } catch (error) { if (request === revision) stop(error.message); }
       finally { if (request === revision) startingAudio = false; }
     });
@@ -249,7 +252,7 @@
     function connect() {
       if (worker) { worker.port.postMessage({ type: "disconnect" }); worker.port.close(); }
       ready = false;
-      worker = new SharedWorker(new URL("modular-worker.js?v=modular-71-mix1", location.href), { name: `open-modular-71-mix1-${room}` });
+      worker = new SharedWorker(new URL("modular-worker.js?v=modular-82", location.href), { name: `open-modular-82-${room}` });
       worker.onerror = () => fail("Modular could not connect. Reload this page to try again.");
       worker.port.onmessageerror = () => fail("The ensemble connection failed. Reload to try again.");
       worker.port.onmessage = ({ data }) => {

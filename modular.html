@@ -26,8 +26,16 @@
           <label for="modularTone">Root tone (Hz)</label>
           <input id="modularTone" class="modular-tone" type="number" min="110" max="200" step="1" value="121" aria-describedby="modularRootHelp" />
         </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label for="arrangement">Arrangement</label>
+          <select id="arrangement">
+            <option value="original">Original</option>
+            <option value="melody">Melody</option>
+            <option value="choir" selected>Melody + choir</option>
+          </select>
+        </div>
       </div>
-      <p class="revisit-help modular-setting-help"><span id="modularLengthHelp">Set each length before playing.</span> <span id="modularRootHelp">The window where you press Play sets the root.</span></p>
+      <p class="revisit-help modular-setting-help"><span id="modularLengthHelp">Set each length before playing.</span> <span id="modularRootHelp">The window where you press Play sets the root and arrangement.</span></p>
       <div class="modular-actions">
         <button id="modularPlay" class="btn" type="button" disabled>Play</button>
         <button id="modularStop" class="btn" type="button" disabled>Stop</button>
@@ -81,8 +89,8 @@
     <div id="playerStatus" class="sr-only" aria-live="polite"></div>
     <footer id="credits"><div>By Aaron Koppel</div><div>Stereo Images, 2026</div></footer>
   </main>
-  <script src="modular-core.js?v=modular-71"></script>
-  <script src="player.js?v=modular-71-mix1"></script>
-  <script src="modular-ui.js?v=modular-71-mix1"></script>
+  <script src="modular-core.js?v=modular-82"></script>
+  <script src="player.js?v=modular-82"></script>
+  <script src="modular-ui.js?v=modular-82"></script>
 </body>
 </html>

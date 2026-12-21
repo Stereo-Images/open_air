@@ -3,7 +3,7 @@
  * This has its own score version and does not change solo engines 1 or 3. */
 (function(root) {
   "use strict";
-  const VERSION = 61;
+  const VERSION = 67;
   const BELL_PROFILES = Object.freeze([
     { ratio: 2.00, index: 0.85, cutoff: 4.8, spread: 1.2, balance: 0.72 },
     { ratio: 2.73, index: 1.15, cutoff: 4.2, spread: 2.4, balance: 0.62 },
@@ -4153,6 +4153,284 @@
 
 
 
+  // Read the complete harmonic rhythm once, without consuming a live draw.
+  // Only the musical decisions below are retained. Performers, sound, bass,
+  // drums and membership changes still come from the running conductor.
+  function singingLine(ensemble) {
+    const {seed, tone, route} = ensemble;
+    const rng = random(seed ^ 0x564f4943);
+    const preview = new PulseStudyEnsemble({seed, tone, now:0});
+    for (const member of ensemble.members.values())
+      preview.join(member.id, {seed:member.seed, length:member.length, now:0});
+    preview.ensureForm();
+    const {short} = preview.form;
+    const rows = [];
+    while (preview.nextAt < SCORE_SECONDS) {
+      const notes = preview.makeBlock(preview.nextAt);
+      const bell = notes.find(e => e.notes[0].kind === 'bell');
+      if (!bell) break;
+      const section = preview.sectionAt(bell.at);
+      const chord = preview.chord;
+      rows.push({at:bell.at, block:bell.block, section:section.index, chord,
+        beat:60 / preview.sectionBpm(section), swell:!!bell.bellSwell,
+        progress:(bell.at-section.start)/(section.end-section.start),
+        original:Math.round(12*Math.log2(bell.notes[0].freq/tone)),
+        span:bell.notes[0].duration, allowed:climateMelody(tone,route,chord)});
+    }
+    const opening = preview.phrase || [];
+    const turns = opening.slice(2).map((_,i) => opening.slice(i,i+3));
+    const figure = turns.find(([a,b,c]) => a.lead !== b.lead && b.lead !== c.lead &&
+        Math.abs(a.lead - c.lead) <= 7 && a.lead !== c.lead) || turns[0];
+    if (!figure) return rows;
+    const contour = figure.map(x => x.lead - figure[2].lead);
+    const shape = figure.map(x => x.duration);
+    // A single held pitch changes harmonic function. Favour an actual
+    // return of the opening turn near the middle of the later passage.
+    const arrivalSection = short ? 2 : 3;
+    const settled = rows.find(r => r.section === 3);
+    const choices = [];
+    for (let i=2; i<rows.length-1; i++) {
+      const r = rows[i];
+      if (r.section !== arrivalSection || (short && i>=rows.length-3) || r.swell || (!short && r.at < settled.at + 34*4*r.beat)) continue;
+      const next = rows.slice(i+1).find(b => b.chord.name !== r.chord.name);
+      const hold = next ? next.at-r.at : Infinity;
+      if (!next || (short && next.block>=rows.length-3) || hold > (short ? 7 : 14)) continue;
+      for (const pitch of r.allowed) {
+        if (!r.chord.tones.includes(pc(pitch)) || !next.chord.tones.includes(pc(pitch))) continue;
+        const approach = rows.slice(i-2,i+1);
+        const cost = Math.abs(r.progress-.5)*10 + Math.abs(hold-(short?3:9))*.35 +
+          approach.reduce((sum,b,j) => sum + Math.abs(b.original-pitch-contour[j])*.8 +
+            (b.allowed.includes(pitch+contour[j]) ? 0 : 2),0) +
+          Math.abs(pitch-figure[2].lead)*.45 + (next.chord.sparse ? 0 : 1) + rng()*.4;
+        choices.push({i,pitch,hold,next,cost});
+      }
+    }
+    choices.sort((a,b)=>a.cost-b.cost);
+    let answer = choices[0];
+    // Very short open spaces may end before the next common-tone chord.
+    if (!answer) {
+      const i = rows.findIndex(r => r.section===arrivalSection && r.progress>=.15 &&
+        (short || r.at >= settled.at+34*4*r.beat));
+      if (i<2) return rows;
+      const r = rows[i];
+      const pitch = r.allowed.find(n=>r.chord.tones.includes(pc(n))) ?? r.original;
+      answer = {i,pitch,hold:Math.max(1,r.span*.55),next:r};
+    }
+    const {i:landing,pitch,hold,next} = answer;
+    const phrase = rows[landing];
+    const nearest = (list,wanted) => list.reduce((a,b)=>Math.abs(a-wanted)<=Math.abs(b-wanted)?a:b);
+    // Keep the gap recognizable by retaining the interval pattern and the
+    // relative spacing of the pickup and second note wherever they fit.
+    function recall(i,role) {
+      const slice = rows.slice(i-2,i+1);
+      slice.forEach((r,j) => {
+        // When the register clips the contour, take a neighbouring scale
+        // tone instead of collapsing the three-note gesture into a unison.
+        const wanted=pitch+contour[j];
+        const options=r.allowed.filter(n=>n!==slice[j-1]?.target && (j!==1 || n!==pitch));
+        r.target = nearest(j!==2 && options.length ? options : r.allowed,wanted);
+        r.cue = role;
+      });
+      const [a,b,c] = slice;
+      const desired = (c.at-a.at)*shape[0]/(shape[0]+shape[1]);
+      b.shift = clamp(Math.round(2*(desired-a.span)/b.beat),-1,1)*b.beat/2;
+      if (role==='question') c.rest = true;
+      if (role==='answer') c.shift = c.beat/2;
+    }
+    function findRecall(section, position) {
+      const options = [];
+      for (let i=2;i<rows.length;i++) {
+        const r=rows[i];
+        if (r.section!==section || rows[i-2].section!==section || i===rows.length-1 ||
+            rows.slice(i-2,i+1).some(b=>b.swell || b.cue || b.rest)) continue;
+        const cost = Math.abs(r.progress-position)*9 + rows.slice(i-2,i+1).reduce((sum,b,j)=>
+          sum + Math.abs(b.original-pitch-contour[j])*.45 +
+          Math.abs(nearest(b.allowed,pitch+contour[j])-pitch-contour[j])*3,0);
+        options.push({i,cost});
+      }
+      return options.sort((a,b)=>a.cost-b.cost)[0]?.i;
+    }
+    recall(landing,'answer');
+    const question = findRecall(1,short?.24:.18);
+    if (question!==undefined) recall(question,'question');
+    const duration = (next===phrase ? phrase.span : hold + Math.min(short ? 3.3 : 4.5,next.span*.92)) - phrase.shift;
+    phrase.voice = {part:'answer',duration:clamp(duration,2,19), change:Math.max(.4,hold-phrase.shift)};
+    for (const r of rows) {
+      const elapsed = r.at - phrase.at;
+      if (elapsed > 0 && elapsed < phrase.voice.duration + phrase.shift - .05) {
+        r.rest = true;
+        r.underVoice = pitch;
+      }
+    }
+    if (!short) {
+      const hint = rows.find(r=>r.section===2 && r.progress>.34 && r.span>=3);
+      if (hint) hint.hint = true;
+    }
+    const close = findRecall(6,.55) ?? findRecall(short?2:4,.8);
+    if (close!==undefined) recall(close,'return');
+    else {
+      const tail=rows.slice(landing+1).filter(r=>!r.rest && !r.swell);
+      if (tail.length>=3) recall(tail.at(-1).block,'return');
+      else tail.forEach((r,i)=>{
+        r.cue='return';
+        r.target=nearest(r.allowed,pitch+contour[3-tail.length+i]);
+      });
+    }
+
+    // A line of unequal arcs across the chord boundaries. Each change of
+    // direction has a destination, with one wider reach in the main groove.
+    const register = climateMelody(tone,route,{});
+    const memory = [];
+    const rhythm = random(seed ^ 0x53494e47);
+    let last=rows[0].original, repeats=0, direction=contour[0]>0 ? 1 : -1;
+    let remaining=0, stride=0, destination=last, reached=false, holdUntil=null;
+    for (let i=0;i<rows.length;i++) {
+      const r=rows[i];
+      if (r.section===0 || r.swell || (i===rows.length-1 && !r.cue)) {
+        last=r.original; remaining=0; continue;
+      }
+      if (r.rest) continue;
+      const longLine = !short && r.section===3;
+      if (r.target===undefined) {
+        if (!remaining) {
+          direction=last<=register[1] ? 1 : last>=register.at(-2) ? -1 : -direction;
+          remaining=longLine ? 5+Math.floor(4*rng()) : 3+Math.floor(3*rng());
+          const edge = Math.floor(rng()*3);
+          destination=direction>0 ? register.at(-1-edge) : register[edge];
+          stride=(destination-last)/remaining;
+          const space = r.section===4 ? .65 : r.section===2 ? .38 : .16;
+          if (!short && r.section!==6 && rhythm()<space && !rows[i-1].rest &&
+              !rows[i-1].cue && !rows[i+1]?.cue) {r.rest=true;continue;}
+        }
+        const reach = !reached && r.section===(short?1:3) && r.progress>.32 && !r.cue;
+        const target = reach ? last+(last>register[Math.floor(register.length/2)]?-5:5) :
+          destination - stride*(remaining-1);
+        // Change direction or leave a breath before a two-pitch alternation
+        // becomes a loop. The suspensions keep their restricted note set.
+        const turnBack = memory.length>2 && memory.at(-3)===last;
+        const bend = !reach && remaining>1 && rhythm()<.35 ? -direction*(1+rhythm()*2.5) : 0;
+        const pitches = r.allowed.map(n => {
+          const gap = Math.abs(n-last);
+          const cost = Math.abs(n-target-bend)*.95 + (gap===0?2.7+repeats*3:0) +
+            (turnBack && memory.at(-2)===n ? 7 : 0) +
+            (reach?Math.abs(gap-5):Math.max(0,gap-2)*1.2) +
+            (r.chord.tones.includes(pc(n))?0:r.span>4?.95:.35) + rng()*.8;
+          return {n,cost};
+        });
+        r.target = pitches.sort((a,b)=>a.cost-b.cost)[0].n;
+        // Withhold the complete turn in the lead-up to the handoff.
+        if (i<landing-2 && i>landing-13 && r.target===pitch && (holdUntil===null || r.at<holdUntil) &&
+            memory.at(-2)===pitch+contour[0] && last===pitch+contour[1]) {
+          holdUntil ??= r.at + (short ? 2 : 7)*4*r.beat;
+          r.rest=true; remaining=0; continue;
+        }
+        if (turnBack && memory.at(-2)===r.target && !rows[i-1].rest && !rows[i+1]?.cue) {
+          r.rest=true; remaining=0; continue;
+        }
+        if (reach) {reached=true; direction=Math.sign(r.target-last);remaining=1;}
+        if (i>0 && rows[i-1].chord.name!==r.chord.name && rows[i-1].span>1.5 &&
+            rows[i-1].chord.tones.includes(pc(r.target)) && rng()<.58) r.shift=-r.beat/2;
+        else if (remaining===2 && r.span>2 && rng()<.38) r.shift=r.beat/2;
+        if (r.section===4) r.gain=.87;
+        remaining--;
+      } else remaining=0;
+      if (last===r.target && repeats>=3 && !r.cue) {r.rest=true;continue;}
+      repeats=last===r.target ? repeats+1 : 1; last=r.target;
+      memory.push(last);
+    }
+    // The four-repeat limit spans rests, exposed bars and section boundaries.
+    let previous, count=0;
+    for (const r of rows) {
+      if (r.rest) continue;
+      const n=r.target ?? r.original;
+      count=n===previous?count+1:1;
+      previous=n;
+      if (r.section!==0 && count>4) {
+        const options=r.allowed.filter(p=>p!==n);
+        if (options.length) { r.target=nearest(options,n); previous=r.target; count=1; }
+        else r.rest=true;
+      }
+    }
+    return rows;
+  }
+
+  // Format 67 leaves 62–66 for the separate rhythm studies.
+  class SingingStudyEnsemble extends PulseStudyEnsemble {
+    constructor(options) {
+      super(options);
+      this.arrangement = options.arrangement === 'melody' ? 'melody' : 'choir';
+    }
+    exportRecipe() {
+      return {...super.exportRecipe(),planner:'singing-study',arrangement:this.arrangement};
+    }
+    snapshot(now) {return {...super.snapshot(now),version:67};}
+    plan(now) {
+      const result = super.plan(now);
+      if (!this.studyLine && this.members.size) this.studyLine = singingLine(this);
+      const omit = new Set();
+      for (const bell of result.events) {
+        if (bell.notes[0].kind!=='bell') continue;
+        const row = this.studyLine?.[bell.block];
+        if (!row || row.chord.name!==bell.harmony || row.section===0) continue;
+        const organs = result.events.filter(e=>e.block===bell.block && e.notes[0].kind==='organ')
+          .sort((a,b)=>a.notes[0].freq-b.notes[0].freq);
+        const choir=this.arrangement==='choir';
+        const frequency = n=>this.tone*2**(n/12);
+        const note=bell.notes[0];
+        if (row.rest) omit.add(bell);
+        if (row.target!==undefined && !row.rest) {
+          note.freq=frequency(row.target);
+          note.volume*=row.gain??1;
+          const shift=row.shift||0;
+          bell.at+=shift;
+          bell.spectralMotion=this.motionAt(bell.at);
+          // Keep the original organ notes if they fit. Otherwise take the
+          // closest legal voicing under this lead, dropping a doubling first.
+          const cost = ns => ns.reduce((s,n,j)=>s+Math.abs(n-12*Math.log2(organs[j].notes[0].freq/this.tone)),0);
+          let voicings=melodyVoicings(this.tone,row.chord,organs.length,row.target);
+          while (!voicings.length && organs.length) {
+            omit.add(organs.pop());
+            voicings=melodyVoicings(this.tone,row.chord,organs.length,row.target);
+          }
+          const selected=voicings.reduce((a,b)=>cost(a)<=cost(b)?a:b,voicings[0]);
+          organs.forEach((e,j)=>{e.notes[0].freq=frequency(selected[j]);});
+        }
+        if (!choir) continue;
+        if (row.hint && organs.length) {
+          const inner=organs.at(-1), n=inner.notes[0];
+          n.vowel={part:'hint',change:n.duration*.55};
+        }
+        if (row.voice) {
+          delete bell.bellSwell;
+          bell.notes=[{kind:'vowel',freq:note.freq,duration:row.voice.duration,
+            volume:.018,part:'answer',change:row.voice.change,pan:note.production.panStart*.4}];
+          this.singer=bell.performer;
+        }
+        if (row.voice || row.underVoice!==undefined) {
+          const lead = frequency(row.underVoice??row.target);
+          for (const organ of organs) {
+            const n=organ.notes[0];
+            if (organ.performer===this.singer || Math.abs(n.freq-lead)<1) omit.add(organ);
+            else n.volume*=.74;
+          }
+          const inner=organs.findLast(o=>!omit.has(o) && o.notes[0].freq>=130 &&
+            Math.abs(12*Math.log2(lead/o.notes[0].freq)-12)>1);
+          if (!this.form.short && !this.halo && row.underVoice!==undefined && inner) {
+            const n=inner.notes[0];
+            n.vowel={part:'harmony',change:n.duration*.55};
+            this.halo=true;
+          }
+        }
+      }
+      if (result.events.some(e=>e.notes[0].freq)) {
+        const order=(a,b)=>a.at-b.at || a.id-b.id;
+        result.events=result.events.filter(e=>!omit.has(e)).sort(order);
+        this.events=this.events.filter(e=>!omit.has(e)).sort(order);
+      }
+      return result;
+    }
+  }
+
   class GranularLeadOrganEnsemble extends ScaleLeadOrganEnsemble {
     constructor(options) {
       super(options);
@@ -4217,12 +4495,12 @@
     return Math.min(full, Math.max(minimumFrames, last + 1 + Math.ceil(sampleRate * 2)));
   }
   function validateScore(input) { return validateScoreInternal(input); }
-  function validateScoreInternal(input, modernKit = false, warmBed = false) {
+  function validateScoreInternal(input, modernKit = false, warmBed = false, singing = false) {
     const fail = () => { throw Error("This is not a supported Open Modular score."); };
     const number = (n, min, max) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
     const seed = n => number(n, 0, 4294967295) && Number.isInteger(n);
-    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61].includes(input?.version)) {
-      const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version >= 45, input.version === 48);
+    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 67].includes(input?.version)) {
+      const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version >= 45, input.version === 48, input.version === 67);
       if (input.version >= 51 && clean.events.some(event => event.notes.some(note => note.kind === 'ride'))) fail();
       return { ...clean, version: input.version, events: clean.events.map((event, index) => {
         const m = input.events[index].spectralMotion;
@@ -4257,6 +4535,7 @@
         input.events.length > (input.version >= 18 ? 9200 : input.version >= 4 ? MAX_EVENTS : input.version === 3 ? 2048 : 512)) fail();
     if(input.version>=39&&(!Number.isInteger(input.masterBpm)||!number(input.masterBpm,86,96)))fail();
     const scale = registerScale(input.version);
+    let vowels = 0, colors = 0;
     let previous = -1, lastGranular = -Infinity, granularCount = 0;
     const attacks = [];
     const events = input.events.map((e, i) => {
@@ -4310,6 +4589,14 @@
           if(n.accentGain!==undefined&&(input.version<28||!number(n.accentGain,1,input.version>=33?3.5:3)))fail();
           if(n.bpm!==undefined&&(input.version<28||!number(n.bpm,60,180)))fail();
           return {kind:n.kind,duration:n.duration,velocity:n.velocity,open:n.open,choke:n.choke,pan:n.pan,cutoff:n.cutoff,windowGain:n.windowGain??1,...(n.accentGain!==undefined?{accentGain:n.accentGain}:{}),...(n.bpm!==undefined?{bpm:n.bpm}:{})};
+        }
+        if (singing && n?.kind === 'vowel') {
+          if (e.notes.length!==1 || n.part!=='answer' || ++vowels>1 ||
+              !number(n.freq,220,415.3) || !number(n.duration,2,19) ||
+              !number(n.change,.4,n.duration) || !number(n.pan,-.5,.5) ||
+              !number(n.volume,0,.035)) fail();
+          return {kind:'vowel',freq:n.freq,duration:n.duration,volume:n.volume,
+            pan:n.pan,part:n.part,change:n.change};
         }
         if (n?.kind === "granular") {
           if (input.version !== 24 || e.notes.length !== 1 || n.duration !== GRANULAR_DURATION ||
@@ -4375,6 +4662,11 @@
               (warmBed ? !number(p.decay, 1.2, 1.8) : p.decay !== .45) || !number(p.hold, input.version >= 25 ? 0.1 : 0.6, input.version >= 25 ? 39.8 : 6.82) ||
               Math.abs(p.attack + p.hold + p.decay - n.duration) > 1e-9) fail();
           clean.envelope = { shape: p.shape, attack: p.attack, hold: p.hold, decay: p.decay };
+          if (singing && n.vowel !== undefined) {
+            if (++colors>2 || !['hint','harmony'].includes(n.vowel?.part) ||
+                !number(n.vowel.change,0,n.duration) || n.duration>8) fail();
+            clean.vowel={part:n.vowel.part,change:n.vowel.change};
+          }
           if (p.swell !== undefined) {
             if (input.version < 25 || !number(p.swell, 0.65, 1.35)) fail();
             clean.envelope.swell = p.swell;
@@ -4474,7 +4766,7 @@
       ...(input.version>=39?{masterBpm:input.masterBpm}:{}),events };
   }
   const api = { VERSION, BELL_PROFILES, MAX_MEMBERS, MAX_UPPER_VOICES, MAX_BELL_ATTACKS, BELL_FLOOR, BELL_CEILING, BASS_FLOOR, BASS_CEILING, bassFloor, validTone, SCORE_SECONDS, MIN_BPM, MAX_BPM, MAX_ATTACKS, MAX_EVENTS, TAIL, roomSeconds, roomProfile, CHORDS, BASS_FAMILIES, ALIGNMENT_WINDOW, ALIGNMENT_RELEASE, ALIGNMENT_COOLDOWN, ENVELOPE_CONTRAST_WINDOW, clock, random, bellEnvelope,
-    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
+    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OpenModular = api;
 })(globalThis);

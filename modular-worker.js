@@ -1,7 +1,7 @@
 /* A shared conductor, with one explicitly started audio host for every voice. */
 "use strict";
-importScripts("modular-core.js?v=modular-71");
-const { PulseStudyEnsemble, clock } = OpenModular;
+importScripts("modular-core.js?v=modular-82");
+const { PulseStudyEnsemble, SingingStudyEnsemble, clock } = OpenModular;
 const clients = new Map();
 let ensemble = null, host = null, nextId = 0, lastState = 0, performanceLength = null, performanceRecipe = null;
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -43,7 +43,7 @@ function mixer(now) {
 }
 function state() {
   return { type: "state", ...(ensemble?.state() || { members: [], tone: null, seed: null }), audioHost: host,
-    mix: mixer(clock()),
+    mix: mixer(clock()), arrangement: ensemble?.arrangement || 'original',
     drummerAvailable: [...clients.values()].some(c=>c.config?.role==="drummer"),
     available: [...clients.values()].filter(c => c.config?.available !== false && c.config).length,
     notes: ensemble?.events.filter(e => e.at <= clock()).length || 0 };
@@ -83,7 +83,7 @@ self.onconnect = ({ ports: [port] }) => {
           client.config = { role, level, length: joining ? performanceLength : data.length, available: data.available !== false };
           if (host && !ensemble.hasParticipant(client.id) && client.config.available && data.join === true) {
             ensemble.join(client.id, { seed: newSeed(), ...client.config, now });
-            send(client, { type: "groupStarted", audioHost: host, ...ensemble.state() });
+            send(client, { type: "groupStarted", audioHost: host, arrangement: ensemble.arrangement || "original", ...ensemble.state() });
           }
           if(host)performanceRecipe=ensemble.exportRecipe();
           broadcast(state()); break;
@@ -94,11 +94,12 @@ self.onconnect = ({ ports: [port] }) => {
           if (!players.some(c => c === client)) throw Error("This player is not ready.");
           if(client.config.role==='drummer')throw Error('Press Play in a melodic player to start the ensemble.');
           if (players.filter(p=>p.config.role!=='drummer').length > OpenModular.MAX_MEMBERS) throw Error("Open at most eight player windows in this room.");
-          ensemble = new PulseStudyEnsemble({ seed: data.seed >>> 0, tone: data.tone, now });
+          const Planner = data.arrangement === 'original' ? PulseStudyEnsemble : SingingStudyEnsemble;
+          ensemble = new Planner({ seed: data.seed >>> 0, tone: data.tone, now, arrangement:data.arrangement });
           host = client.id;
           performanceLength = client.config.length;
           for (const player of players) ensemble.join(player.id, { seed: newSeed(), ...player.config, now });
-          broadcast({ type: "groupStarted", audioHost: host, ...ensemble.state() });
+          broadcast({ type: "groupStarted", audioHost: host, arrangement: ensemble.arrangement || "original", ...ensemble.state() });
           if(host)performanceRecipe=ensemble.exportRecipe();
           broadcast(state()); break;
         }
@@ -146,9 +147,9 @@ setInterval(() => {
   if (ensemble && host) {
     const { events, ended } = ensemble.plan(now);
     for (const event of events) {
-      for (const {kind, freq, duration} of event.notes) {
-        if (!['bell', 'organ', 'bass'].includes(kind)) continue;
-        parts.push({id: kind === 'bass' ? 'bass' : event.performer, at: event.at, end: event.at + duration, kind, freq});
+      for (const {kind, freq, duration, vowel} of event.notes) {
+        if (!['bell', 'organ', 'bass', 'vowel'].includes(kind)) continue;
+        parts.push({id: kind === 'bass' ? 'bass' : event.performer, at: event.at, end: event.at + duration, kind: vowel ? 'vowel' : kind, freq});
         nextPartChange = Math.min(nextPartChange, event.at);
       }
       broadcast({ type: "event", event });
