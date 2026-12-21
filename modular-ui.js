@@ -9,10 +9,11 @@
     if(drummer){
       document.title='Open Modular — Drummer';
       document.querySelector('.modular-subtitle').textContent='Drummer';
-      document.querySelector('.modular-intro').textContent='Kick and hi-hats. One pulse, with space between entries.';
+      document.querySelector('.modular-intro').textContent='Kick, hi-hats and snare. One pulse, with space between entries.';
       $('drummerControls').hidden=false;
       $('modularPlay').hidden=true;
       document.querySelector('.modular-settings').hidden=true;
+      document.querySelector('.modular-setting-help').hidden=true;
       $('windowStatus').textContent='Press Play in a melodic player. The drummer enters intermittently.';
     }
     const roomParam = new URLSearchParams(location.search).get("room") || "open";
@@ -33,6 +34,48 @@
       listeners.push(() => target.removeEventListener(type, fn));
     }
     const message = text => { $("windowStatus").textContent = text; };
+    const mixRows = new Map();
+    function updateMix() {
+      const channels = ensemble.mix || [];
+      $("liveMix").hidden = !ready || replaying || !channels.length;
+      if ($("liveMix").hidden) return;
+      const container = $("mixRows");
+      // Keep each button mounted across status updates for keyboard focus.
+      for (const [key, row] of mixRows) {
+        if (channels.some(channel => channel.id === key)) continue;
+        row.remove();
+        mixRows.delete(key);
+      }
+      for (const [index, channel] of channels.entries()) {
+        const {id: key, name, mode, audible, kind, frequency, level} = channel;
+        let row = mixRows.get(key);
+        if (!row) {
+          row = $("mixRow").content.firstElementChild.cloneNode(true);
+          row.dataset.channel = key;
+          row.querySelector(".mix-name").textContent = name + (key === id ? " · Here" : "");
+          for (const button of row.querySelectorAll("button")) {
+            button.setAttribute("aria-label", button.textContent + " " + name);
+          }
+          mixRows.set(key, row);
+          container.insertBefore(row, container.children[index] || null);
+        }
+        const part = kind === "organ" ? "Organ" : kind === "bell" ? "Bell" : "";
+        const drumStatus = ensemble.audioHost && !ensemble.members.find(m => m.id === key)?.playing ? "Waiting · " : "";
+        const detail = kind === "drums" ? drumStatus + "Level " + Math.round(level * 100) + "%" :
+          frequency ? (part ? part + " · " : "") + frequency.toFixed(1) + " Hz" :
+          ensemble.audioHost ? "Resting" : key === "bass" ? "Automatic" : "Ready";
+        const suppressed = !audible && !mode;
+        row.classList.toggle("mix-quiet", !audible);
+        row.setAttribute("aria-label", name + (key === id ? ", this window" : "") + ", " + detail + (suppressed ? ", silenced by solo" : ""));
+        row.querySelector(".mix-part").textContent = detail;
+        for (const button of row.querySelectorAll("button")) {
+          const pressed = mode === button.dataset.action;
+          button.setAttribute("aria-pressed", String(pressed));
+          button.classList.toggle("filled", pressed);
+        }
+      }
+      $("resetMix").disabled = !channels.some(channel => channel.mode);
+    }
     function update() {
       const busy = joined || joining || replaying || Boolean(ensemble.audioHost);
       $("modularPlay").disabled = !ready || busy;
@@ -48,6 +91,7 @@
       $("replayScore").disabled = !loadedScore || busy;
       $("exportScore").disabled = !loadedScore || exporting;
       $("saveLoadedScore").disabled = !loadedScore;
+      updateMix();
       const count = ensemble.members.filter(m=>m.role!=='Drummer').length;
       const hasDrummer=ensemble.members.some(m=>m.role==='Drummer');
       $("ensembleStatus").textContent = ready
@@ -55,10 +99,11 @@
         : "Ensemble connection unavailable.";
       const me = ensemble.members.find(member => member.id === id);
       if (me) $("modularLength").value = me.length;
-      if (joined && me) message(me.role==='Drummer' ? (me.playing ? `Drumming · ${me.bpm} BPM` : "Listening. Waiting for the next drum passage.") : me.ending ? "Your final note is ringing out." : me.role === "Resting"
+      const part = ensemble.mix?.find(channel => channel.id === id);
+      if (joined && me) message(me.role==='Drummer' ? (me.playing ? `Drumming · ${me.bpm} BPM` : "Listening. Waiting for the next drum passage.") : me.ending ? "Your final note is ringing out." : !part?.kind
         ? "Resting. This window will take its turn." :
         ensemble.texture === "granular" ? "Fragments of the recent bell melody." :
-        `${me.role}${ensemble.formSection ? ` · ${ensemble.formSection}` : ""} · ${ensemble.texture === "phrases" ? "Bell phrases" : `${ensemble.blockDuration} s chord`} · ${ensemble.harmony}${ensemble.tempo ? ` · ${ensemble.tempo} BPM` : ""}${me.frequency ? ` · ${me.frequency.toFixed(1)} Hz` : ""}`);
+        `${part.kind === 'organ' ? 'Organ voice' : 'Lead bell'}${ensemble.formSection ? ` · ${ensemble.formSection}` : ""} · ${ensemble.texture === "phrases" ? "Bell phrases" : `${ensemble.blockDuration} s chord`} · ${ensemble.harmony}${ensemble.tempo ? ` · ${ensemble.tempo} BPM` : ""} · ${part.frequency.toFixed(1)} Hz`);
       $("audioHostStatus").textContent = ensemble.audioHost === id
         ? "This window plays the whole ensemble. Keep it open."
         : ensemble.audioHost ? "Sound plays from the window where you pressed Play." : "One Play starts all open players in this room.";
@@ -144,6 +189,11 @@
       finally { if (request === revision) startingAudio = false; }
     });
     listen($("modularStop"), "click", () => { if (!replaying) post({ type: "stop" }); stop(); });
+    listen($("mixRows"), "click", event => {
+      const button = event.target.closest("button[data-action]");
+      if (button) post({ type: "mix", id: button.closest(".mix-row").dataset.channel, action: button.dataset.action });
+    });
+    listen($("resetMix"), "click", () => post({ type: "mix", action: "reset" }));
     listen($("modularLength"), "change", () => configure());
     function openPlayer(role) {
       const url = new URL("modular.html", location.href);
@@ -199,7 +249,7 @@
     function connect() {
       if (worker) { worker.port.postMessage({ type: "disconnect" }); worker.port.close(); }
       ready = false;
-      worker = new SharedWorker(new URL("modular-worker.js?v=modular-71", location.href), { name: `open-modular-71-${room}` });
+      worker = new SharedWorker(new URL("modular-worker.js?v=modular-71-mix1", location.href), { name: `open-modular-71-mix1-${room}` });
       worker.onerror = () => fail("Modular could not connect. Reload this page to try again.");
       worker.port.onmessageerror = () => fail("The ensemble connection failed. Reload to try again.");
       worker.port.onmessage = ({ data }) => {
@@ -213,6 +263,7 @@
           case "state": {
             const lostHost = ensemble.audioHost && !data.audioHost && (joined || joining);
             ensemble = data;
+            if (data.audioHost === id && !replaying) audio.setMix(data.mix);
             if (lostHost && !replaying) {
               revision++;
               joined = joining = startingAudio = false;

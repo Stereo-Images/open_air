@@ -7,8 +7,43 @@ let ensemble = null, host = null, nextId = 0, lastState = 0, performanceLength =
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 function send(client, data) { try { client.port.postMessage(data); } catch { disconnect(client, clock()); } }
 function broadcast(data) { for (const client of clients.values()) send(client, data); }
+
+// Monitor the players without changing membership, events or random draws.
+// The automatic bass can share an event owner with an organ voice.
+const modes = new Map();
+let nextPlayer = 0, parts = [], nextPartChange = Infinity;
+function mixer(now) {
+  const rows = new Map();
+  let drums;
+  for (const {id, config, number} of clients.values()) {
+    if (!config?.available || (host && !ensemble.hasParticipant(id))) continue;
+    if (config.role === 'drummer') drums = {id, name: 'Drums', kind: 'drums', level: config.level};
+    else rows.set(id, {id, name: 'Player ' + number});
+  }
+  if (rows.size >= 2) rows.set('bass', {id: 'bass', name: 'Bass'});
+  if (drums) rows.set(drums.id, drums);
+  // A planner can be a chord ahead. Display the actual sounding player and
+  // frequency, including changes that arrive between normal status updates.
+  nextPartChange = Infinity;
+  parts = parts.filter(part => part.end > now);
+  for (const part of parts) {
+    if (part.at > now) nextPartChange = Math.min(nextPartChange, part.at);
+    else {
+      nextPartChange = Math.min(nextPartChange, part.end);
+      const row = rows.get(part.id);
+      if (row) { row.kind = part.kind; row.frequency = part.freq; }
+    }
+  }
+  for (const key of modes.keys()) if (!rows.has(key)) modes.delete(key);
+  const solo = [...modes.values()].includes('solo');
+  return Array.from(rows.values(), row => {
+    const mode = modes.get(row.id) || null;
+    return {...row, mode, audible: solo ? mode === 'solo' : mode !== 'mute'};
+  });
+}
 function state() {
   return { type: "state", ...(ensemble?.state() || { members: [], tone: null, seed: null }), audioHost: host,
+    mix: mixer(clock()),
     drummerAvailable: [...clients.values()].some(c=>c.config?.role==="drummer"),
     available: [...clients.values()].filter(c => c.config?.available !== false && c.config).length,
     notes: ensemble?.events.filter(e => e.at <= clock()).length || 0 };
@@ -20,6 +55,8 @@ function stopGroup(reason = "Ensemble stopped.") {
   for (const id of ensemble?.members.keys() || []) ensemble.leave(id, clock());
   if(ensemble?.drummer)ensemble.leave(ensemble.drummer.id,clock());
   host = null;
+  modes.clear();
+  parts = [];
   broadcast({ type: "groupStopped", reason }); broadcast(state());
 }
 function disconnect(client, now) {
@@ -42,6 +79,7 @@ self.onconnect = ({ ports: [port] }) => {
           if(role==='drummer'&&[...clients.values()].some(c=>c!==client&&c.config?.role==='drummer'))
             return send(client,{type:'drummerUnavailable'});
           const level=Number.isFinite(data.level)?Math.max(0,Math.min(1,data.level)):1;
+          if (role === 'melodic') client.number ??= ++nextPlayer;
           client.config = { role, level, length: joining ? performanceLength : data.length, available: data.available !== false };
           if (host && !ensemble.hasParticipant(client.id) && client.config.available && data.join === true) {
             ensemble.join(client.id, { seed: newSeed(), ...client.config, now });
@@ -63,6 +101,17 @@ self.onconnect = ({ ports: [port] }) => {
           broadcast({ type: "groupStarted", audioHost: host, ...ensemble.state() });
           if(host)performanceRecipe=ensemble.exportRecipe();
           broadcast(state()); break;
+        }
+        case "mix": {
+          if (!client.config?.available) break;
+          if (data.action === 'reset') modes.clear();
+          else {
+            if (!['solo', 'mute'].includes(data.action) || !mixer(now).some(row => row.id === data.id)) break;
+            if (modes.get(data.id) === data.action) modes.delete(data.id);
+            else modes.set(data.id, data.action);
+          }
+          broadcast(state());
+          break;
         }
         case "drummerLevel":
           if(client.config?.role==='drummer'&&Number.isFinite(data.level)&&data.level>=0&&data.level<=1){
@@ -96,13 +145,21 @@ setInterval(() => {
   }
   if (ensemble && host) {
     const { events, ended } = ensemble.plan(now);
-    for (const event of events) broadcast({ type: "event", event });
+    for (const event of events) {
+      for (const {kind, freq, duration} of event.notes) {
+        if (!['bell', 'organ', 'bass'].includes(kind)) continue;
+        parts.push({id: kind === 'bass' ? 'bass' : event.performer, at: event.at, end: event.at + duration, kind, freq});
+        nextPartChange = Math.min(nextPartChange, event.at);
+      }
+      broadcast({ type: "event", event });
+    }
     if (events.length) broadcast({ type: "events", events });
     for (const id of ended) {
       const client = clients.get(id);
       if (client) send(client, { type: "left", reason: "Finished" });
     }
     if (!ensemble.members.size) stopGroup("Finished. The complete room tail has played.");
+    else if (ended.length) broadcast(state());
   }
-  if (now - lastState >= 1) { lastState = now; broadcast(state()); }
+  if (now - lastState >= 1 || now >= nextPartChange) { lastState = now; broadcast(state()); }
 }, 100);

@@ -13,7 +13,7 @@ Open Modular develops separately from [Open](https://github.com/Stereo-Images/op
 ## Listening
 
 1. Visit the **[Open page](https://stereo-images.github.io/open_modular/)** and click **Open** once for each player window you want.
-2. Set each player's overall **Performance length**, and choose the root tone in the window you will start from.
+2. Set each player's **Length** and choose the root tone in the window you will start from.
 3. Optionally click **Add drummer** for one separate drummer window. Its **Drummer level** slider runs from mute to 100% of the restrained mix.
 4. Press **Play once** in a melodic player. All open players in that room start together.
 5. Keep that window open: it supplies the audio for the whole ensemble. **Stop** in any player stops the ensemble.
@@ -21,6 +21,16 @@ Open Modular develops separately from [Open](https://github.com/Stereo-Images/op
 The other windows contribute pitched voices without creating duplicate audio outputs. Up to eight melodic windows and one drummer can join. Four melodic windows provide one lead bell, up to three organ voices, and automatic bass; extra players take turns. Closing a supporting window removes future entries while its scheduled sounds finish. Keep the audio-host window open.
 
 Use the same desktop browser, profile, and site for all windows. Root tuning is **110–200 Hz**, default **121 Hz**. Use `?room=name` for a separate ensemble on the same computer. New windows inherit the starting player's Short or Long choice, but individual finite voices retain their own end times. Save the score and reopen all windows after updating.
+
+## Live mix
+
+Every window shows the same players. **Here** marks this window. To hear one organ note, look for **Organ** and its frequency, then press **Solo** on that row. Solo more rows to hear them together. **Mute** takes a player out of the mix. Press the selected button again to undo it. Selecting Solo or Mute replaces the other setting on that row.
+
+The controls follow the player when it takes a different part. Bass has a separate row when two or more melodic windows are open. The drummer's row controls the entire kit and its echoes, preserving the level set in the drummer window. A soloed player can be resting.
+
+**Reset mix** clears every solo and mute. **Stop** also clears them. You can set up a mix before pressing Play or change it during playback. The music keeps going underneath. These controls affect live listening only. Scores, loaded performances and WAV exports keep all parts and the recorded drummer level.
+
+Changes fade over 20 ms. Muting a pitched player fades its direct sound and stops it feeding the shared room. Existing reverb decays naturally. Soloing only the drums or muting every pitched part also fades out the room return.
 
 ## Opening phrases
 

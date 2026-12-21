@@ -366,9 +366,10 @@ select:disabled{
 }
 .modular-intro{ text-align:center; font-size:0.9rem; line-height:1.6; margin:24px 0; }
 .modular-controls{ display:flex; flex-direction:column; gap:16px; }
-.modular-settings{ display:flex; flex-direction:column; gap:24px; }
-.modular-settings .form-group + .form-group{ margin-top:0; }
-.modular-settings .revisit-help{ text-align:center; }
+.modular-settings, .modular-actions{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.modular-settings .form-group{ margin-top:0; min-width:0; gap:8px; font-size:0.85rem; }
+.modular-settings select, .modular-tone{ height:42px; }
+.modular-setting-help{ text-align:center; }
 .modular-tone{
   width:180px;
   max-width:100%;
@@ -382,7 +383,22 @@ select:disabled{
   color:var(--fg);
 }
 .modular-tone:disabled{ opacity:0.45; }
-.modular-actions{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.modular-add .btn{ font-size:0.74rem; padding:12px 2px; letter-spacing:0.06em; }
+.mix-heading, .mix-row{ display:flex; align-items:center; gap:8px; }
+.mix-heading{ justify-content:space-between; border-bottom:1px solid var(--fg); }
+#mixTitle{ font-size:0.77rem; letter-spacing:0.15em; text-transform:uppercase; font-weight:500; margin:0; }
+#resetMix{ background:none; border:0; padding:10px 0 10px 10px; color:inherit; font:inherit; font-size:0.8rem; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+#resetMix:disabled{ color:#666; cursor:default; text-decoration:none; }
+.mix-row{ border-bottom:1px solid #ddd; padding:8px 0; }
+.mix-label{ flex:1; min-width:0; display:grid; gap:3px; font-size:0.86rem; overflow-wrap:anywhere; }
+.mix-part{ color:#555; font-size:0.78rem; font-variant-numeric:tabular-nums; padding-left:14px; }
+.mix-row .btn{ min-width:58px; padding:10px 5px; font-size:0.7rem; letter-spacing:0.07em; }
+.mix-quiet .mix-name, .mix-quiet .mix-part{ color:#707070; }
+.mix-name::before{ content:""; display:inline-block; width:6px; height:6px; vertical-align:2px; border-radius:50%; margin-right:6px; border:1px solid; background:currentColor; }
+.mix-quiet .mix-name::before{ background:transparent; }
+#mixHelp{ margin-top:10px; }
+#drummerControls input{ width:100%; margin:10px 0; accent-color:var(--fg); }
+.modular-actions:has(#modularPlay[hidden]){ grid-template-columns:1fr; }
 .modular-scores{ margin-top:24px; }
 .modular-help{ margin-top:24px; }
 .modular-nav{ text-align:center; margin-top:20px; font-size:0.8rem; }
