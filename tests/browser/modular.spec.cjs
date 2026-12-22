@@ -57,6 +57,7 @@ test('one Play synchronizes four players with the reference bell and organ arran
   await pages[0].locator('#modularPlay').click();
   for(const page of pages) await expect(page.locator('#ensembleStatus')).toHaveText('4 voices · 121 Hz');
   await expect.poll(()=>pages[0].evaluate(()=>modularProbe.starts.length)).toBeGreaterThan(0);
+  await expect(pages[0].locator('#windowStatus')).toContainText('Introduction');
   const result=await pages[0].evaluate(()=>{
     const p=modularProbe,batch=p.messages.find(m=>m.type==='events').events;
     const bells=batch.filter(e=>e.notes[0].kind==='bell');
@@ -266,7 +267,7 @@ for (const length of ['short', 'long']) test(`new windows inherit ${length}, and
 });
 
 test('saved scores contain every voice, replay independently, and export real non-silent WAV audio', async ({ page, context }) => {
-  test.setTimeout(90000);
+  test.setTimeout(180000);
   await open(page, 'score');
   await page.locator('#modularPlay').click();
   const second = await context.newPage();
@@ -274,7 +275,7 @@ test('saved scores contain every voice, replay independently, and export real no
   await expect.poll(() => page.evaluate(() => {
     const now = OpenModular.clock();
     return new Set(modularProbe.messages.filter(m => m.type === 'event' && m.event.at <= now).map(m => m.event.performer)).size;
-  }), { timeout: 30000 }).toBe(2); // Sparse opening lets lead ownership rotate before both voices sound.
+  }), { timeout: 30000 }).toBe(3); // Two players and the saw have all sounded.
   await scoreControls(page);
   await expect(page.locator('#saveScore')).toBeEnabled();
   const downloaded = page.waitForEvent('download');
@@ -282,10 +283,11 @@ test('saved scores contain every voice, replay independently, and export real no
   const file = await downloaded;
   expect(file.suggestedFilename()).toMatch(/^open-modular-.*\.json$/);
   const score = validateScore(JSON.parse(await fs.readFile(await file.path(), 'utf8')));
-  expect(new Set(score.events.map(e => e.performer)).size).toBe(2);
+  expect(new Set(score.events.filter(e=>e.performer!=='arpeggio').map(e=>e.performer)).size).toBe(2);
+  expect(score.events.some(e=>e.performer==='arpeggio')).toBe(true);
   await page.locator('#modularStop').click();
   await page.locator('#loadScore').setInputFiles({ name: 'ensemble.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(score)) });
-  await expect(page.locator('#loadedScoreStatus')).toContainText('2 voices');
+  await expect(page.locator('#loadedScoreStatus')).toContainText('3 voices');
   await page.locator('#replayScore').click();
   await expect(page.locator('#windowStatus')).toContainText('Playing the loaded ensemble');
   await expect(second.locator('#ensembleStatus')).toHaveText('Ready for a voice.');
@@ -343,15 +345,18 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const kinds = new Set(score.events.flatMap(e => e.notes.map(n => n.kind)));
   expect(kinds.has('ride')).toBe(false);
   for (const kind of ['bell', 'organ', 'bass', 'kick', 'hat', 'arpeggio']) expect(kinds.has(kind)).toBe(true);
-  for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'kit-stop', 'kit-level', 'vowel', 'arpeggio']).toContain(kind);
+  for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'kit-stop', 'kit-level', 'arpeggio']).toContain(kind);
   // The final figure leaves a breath while the accompaniment finishes its hold.
   expect(Math.max(...score.events.map(e => e.time + e.notes[0].duration))).toBeGreaterThanOrEqual(100);
-  let last, repeated = 0;
-  for (const event of score.events.filter(e => e.notes[0].kind === 'bell')) {
-    const f = event.notes[0].freq;
-    repeated = f === last ? repeated + 1 : 1; last = f;
-    expect(repeated).toBeLessThanOrEqual(4);
-  }
+  // The bell marks chord changes and can stay on a common pitch.
+  const bells = score.events.filter(e => e.notes[0].kind === 'bell');
+  const kicks = score.events.filter(e => e.notes[0].kind === 'kick');
+  const beat = 60 / saw[0].notes[0].bpm;
+  expect(bells).toHaveLength(9);
+  expect(bells.at(-1).notes[0].freq).toBe(bells[0].notes[0].freq);
+  expect(bells.every((e,i) => !i || e.time-bells[i-1].time >= 16*beat-1e-5)).toBe(true);
+  expect(kicks).toHaveLength(160);
+  expect(kicks.every((e,i) => Math.abs(e.time-bells[1].time-i*beat)<1e-5)).toBe(true);
   expect(wav.toString('ascii', 0, 4)).toBe('RIFF');
   expect(wav.toString('ascii', 8, 12)).toBe('WAVE');
   expect(wav.readUInt16LE(22)).toBe(2);

@@ -3,7 +3,7 @@
  * This has its own score version and does not change solo engines 1 or 3. */
 (function(root) {
   "use strict";
-  const VERSION = 73;
+  const VERSION = 74;
   const BELL_PROFILES = Object.freeze([
     { ratio: 2.00, index: 0.85, cutoff: 4.8, spread: 1.2, balance: 0.72 },
     { ratio: 2.73, index: 1.15, cutoff: 4.2, spread: 2.4, balance: 0.62 },
@@ -4553,6 +4553,7 @@
   // ringing note can pass into the next bell or the solo vowel.
   function archPattern(frame,bar,pattern,hint) {
     const {part,bars,from,to,motif}=frame, left=bars-bar;
+    if (part==='arc') return arcPattern(frame,bar);
     if (part==='refrain') return refrainPattern(frame,bar);
     const statement=hint.map(([tick,voice],i)=>[tick,voice,motif[i]]);
     if (bar<0) return from===undefined ? [] : [[8,3,from]];
@@ -4608,7 +4609,9 @@
         const next=rows.find(r=>r.at>at+1e-6 && r.chord.name!==chord.name);
         const ending=frame && bar===frame.bars-1 && frame.part!=='memory';
         const lengthInBeats=ending ? 2 : high ? (quiet ? 1.4 : 1.12) : pickup ? .32 : voice===0 ? .49 : .40;
-        let length=lengthInBeats*beat;
+        const chorus=frame?.part==='arc' && [2,4,6].includes(frame.cycle) && high;
+        const sung=bar%4===2 ? 2.2 : tick===10 ? 1.12 : 1.65;
+        let length=(chorus ? sung : lengthInBeats)*beat;
         let notes=pitches.filter(n=>chord.tones.includes(pc(n)));
         // Keep a common tone sounding across a change or release before it.
         if (frame && high && next && next.at-at<=2.05*beat &&
@@ -4622,9 +4625,13 @@
         }
         length=Math.min(length,stop-at+.07);
         if (length<.105) continue;
-        const lead=row.rest ? undefined : row.target??row.original;
+        const lead=row.rest || frame?.part==='arc' ? undefined : row.target??row.original;
         let target=[semi(183),semi(240),semi(313),top][voice];
-        if (borrow!==undefined) {
+        if (frame?.part==='arc' && borrow!==undefined) {
+          // Follow this seed's contour without a jump at the octave boundary.
+          target=borrow;
+          if (high && notes.includes(borrow)) notes=[borrow];
+        } else if (borrow!==undefined) {
           const matches=notes.filter(n=>pc(n)===pc(borrow));
           if (matches.length) {
             notes=matches;
@@ -4640,7 +4647,7 @@
           (voice===1 && n===pedal && harmony===chord.name ? 4 : 0) -
           (voice===2 && pc(n)===chord.color ? 1.5 : 0);
         const pitch=notes.reduce((a,b)=>cost(a)<=cost(b)?a:b);
-        if ((pitch===last && !ending) || (at<held && !high && Math.abs(pitch-highPitch)<2)) continue;
+        if ((pitch===last && !ending && !(frame?.part==='arc' && high)) || (at<held && !high && Math.abs(pitch-highPitch)<2)) continue;
         // Short has no hint. In Long a rest or a chord change may have
         // left a gap in it. Learn missing pitches from the first full call.
         if (frame && bar===0 && (frame.part==='hint' || frame.part==='call'))
@@ -4656,7 +4663,9 @@
           volume:.025*weight*gain*(.79+.21*arc)*(.92+.08*rng()),
           cutoff:clamp(2.35*pitchToHz(pitch)+730+arc*285,1200,2250),
           pan:-.14+.08*Math.sin(bar*.62)+.022*(voice-1)};
-        (row.arpeggio??=[]).push({offset:Math.max(0,at-row.at),note,seed:Math.floor(rng()*4294967296)});
+        const stroke={offset:Math.max(0,at-row.at),note,seed:Math.floor(rng()*4294967296)};
+        (row.arpeggio??=[]).push(stroke);
+        frame?.line?.push({at,note,seed:stroke.seed});
       }
     }
   }
@@ -4689,6 +4698,10 @@
       if (study.arrangement==='cathedral') {
         const frame=cues && archFrame(rows,cues,start,stop,beat,part,statement);
         if (cues && !frame) return;
+        if (study.sawLines) {
+          frame.line=[];
+          study.sawLines.push({part,beat,notes:frame.line});
+        }
         return cathedralPhrase(study,frame?.start??start,frame?.stop??stop,gain,{reverse,sparse,beat,frame},rng);
       }
       const motif = reverse ? opening.slice().reverse() : opening;
@@ -4758,7 +4771,7 @@
       phrase(answer,answerEnd,.96,{reverse:true,part:'answer'});
       const last=groove.at+Math.floor((space.at-groove.at)/bar-14)*bar;
       const reprise=Math.max(last,answer+14*bar);
-      if (cues && reprise-answerEnd>=8*bar)
+      if (cues && !study.sawLines && reprise-answerEnd>=8*bar)
         phrase(answerEnd,reprise,.64,{sparse:true,part:'memory'});
       phrase(reprise,space.at-8*bar,.72,{sparse:true,part:'return'});
     }
@@ -4779,20 +4792,27 @@
       const bell=events.find(e=>e.notes[0].kind==='bell');
       const row=bell && this.studyLine?.[bell.block];
       if (!row?.arpeggio || row.chord.name!==bell.harmony || row.section!==bell.formSection) return events;
-      for (const {offset,note,seed} of row.arpeggio) {
-        if (offset>=this.span-1e-6) continue;
-        this.arpPending.push({at:bell.at+offset,id:++this.arpSequence,seed,
+      this.queueArpeggio(bell.at,row.arpeggio);
+      return events;
+    }
+    queueArpeggio(at,notes,origin=at) {
+      for (const {offset,note,seed} of notes) {
+        if (origin+offset<at || origin+offset>=at+this.span-1e-6) continue;
+        this.arpPending.push({at:origin+offset,id:++this.arpSequence,seed,
           performer:'arpeggio',notes:[this.arrangement==='organ-arp'?{...note,organ:true}:note]});
       }
-      return events;
     }
     plan(now) {
       const result=super.plan(now);
       if (!this.arpScored && this.phrase?.length && this.studyLine?.length) {
         if (this instanceof DottedStudyEnsemble && this.form.short) shortRefrain(this);
         else arpeggioPhrases(this);
+        if (this.sawLines) connectSaw(this);
         this.arpScored=true;
       }
+      return this.dispatchArpeggio(result,now);
+    }
+    dispatchArpeggio(result,now) {
       const ready=this.arpPending.filter(e=>e.at>=now+.03 && e.at<=now+1.5);
       this.arpPending=this.arpPending.filter(e=>e.at>now+1.5);
       if (ready.length && this.members.size) {
@@ -4917,6 +4937,320 @@
     snapshot(now) { return {...super.snapshot(now),version:73}; }
   }
 
+  // Keep the runs, then let the actual harmony decide where the upper
+  // line comes to rest. The next entrance answers its last sounding pitch.
+  function connectSaw(study) {
+    const rows=study.studyLine, lines=study.sawLines.filter(line=>line.notes.length);
+    const atRow=t=>rows.findLast(r=>r.at<=t+1e-6);
+    const hz=n=>study.tone*2**(n/12);
+    const pitch=n=>Math.round(12*Math.log2(n.freq/study.tone));
+    const range=Array.from({length:37},(_,i)=>i-6).filter(n=>hz(n)>=165 && hz(n)<=570);
+    const fits=(r,n)=>r.chord.tones.includes(pc(n));
+    const nearest=(notes,cost)=>notes.reduce((a,b)=>cost(a)<=cost(b)?a:b);
+    const singer=rows.find(r=>r.voice);
+    const entry=singer ? singer.at+(singer.shift||0) : Infinity;
+    const tune=(note,n)=>{
+      note.freq=hz(n);
+      note.cutoff=clamp(note.freq*2.35+860,1200,2250);
+    };
+    for (const [i,line] of lines.entries()) {
+      const {part,beat,notes}=line, bar=4*beat;
+      const last=notes.at(-1), next=lines[i+1]?.notes[0];
+      const start=last.at, row=atRow(start);
+      const until=Math.min(next?.at??Infinity,entry>start ? entry : Infinity);
+      const handoff=until===entry && entry-start<=12*bar && part==='call';
+      const arrivals=rows.filter(r=>r.at>start+beat && r.at<until-.1);
+      const change=arrivals.find(r=>r.chord.name!==row.chord.name || r.section!==row.section);
+      const bell=arrivals.find(r=>!r.rest && !r.voice && r.underVoice===undefined);
+      const cue=part==='hint' ? bell : change;
+      // Do not fill a distant resting section. An answering bell is also a cadence.
+      const arrival=cue && cue.at-start<=12*bar ? cue : bell;
+      const boundary=handoff ? entry : arrival?.at??until;
+      if (!Number.isFinite(boundary) || boundary<=start+.15) continue;
+      const end=boundary;
+      const gap=end-start;
+      let tail=gap<=2*bar ? start : start+Math.floor((gap-1.5*bar)/beat)*beat;
+      const after=atRow(end+1e-4);
+      const target=handoff ? singer.target??singer.original :
+        arrival && !arrival.rest ? arrival.target??arrival.original : pitch(last.note);
+      const resumes=next && atRow(next.at);
+      // Favour a shared pitch. Otherwise choose the nearest step at the
+      // restart. Never tie through a harmony that no longer contains it.
+      // A shifted vocal can arrive just after the new chord. Check every
+      // harmony the held note will sound over, including the attack.
+      const crossing=rows.filter(r=>r.at>tail+1e-6 && r.at<end-1e-6);
+      let candidates=range.filter(n=>fits(atRow(tail),n) && crossing.every(r=>fits(r,n)));
+      if (!candidates.length) {
+        tail=crossing.at(-1).at;
+        candidates=range.filter(n=>fits(atRow(tail),n));
+      }
+      const resolve=nearest(candidates,n=>Math.abs(n-pitch(last.note))*.6+
+        (fits(after,n)?0:25)+(resumes && !fits(resumes,n)?12:0)+
+        (handoff?5:1)*Math.abs(n-target)+(hz(n)>425?3:0));
+      if (next) {
+        const legal=range.filter(n=>fits(resumes,n));
+        const answer=nearest(legal,n=>Math.abs(n-resolve));
+        tune(next.note,answer);
+        for (const r of rows) if (r.at>next.at && r.at<next.at+next.note.duration && !fits(r,answer))
+          next.note.duration=Math.max(.105,r.at-next.at);
+      }
+
+      const rng=random(last.seed^0x54494553);
+      const put=(t,n,duration,level)=>{
+        const r=atRow(t);
+        const note={...last.note,duration,volume:level,legato:true};
+        tune(note,n);
+        if (t===start) Object.assign(last.note,note);
+        else (r.arpeggio??=[]).push({offset:Math.max(0,t-r.at),note,seed:Math.floor(rng()*4294967296)});
+      };
+      // Expand the former last accent into a slower, stepwise line when
+      // the supporting chord outlasts the run. Leave room for one long note.
+      const times=[start];
+      for(let t=start+bar;t<tail-.6*bar;t+=bar)times.push(t);
+      if (tail>start) times.push(tail);
+      const level=clamp(last.note.volume,.010,.017);
+      let previous=pitch(last.note);
+      for (let j=0;j<times.length-1;j++) {
+        const t=times[j], r=atRow(t), left=times.length-j-1;
+        const shift=left>2 ? 4*Math.sin(Math.PI*j/3) : 0;
+        const goal=previous+(resolve-previous)/left+shift;
+        const n=nearest(range.filter(p=>fits(r,p)),p=>Math.abs(p-goal)+
+          (j && p===previous?6:0)+(left===1 && p===resolve?8:0));
+        const conflict=rows.find(r=>r.at>t+1e-6 && !fits(r,n));
+        const duration=Math.min(.82*(times[j+1]-t),(conflict?.at??Infinity)-t);
+        if(duration>=.105) put(t,n,duration,level*(j?.75:1));
+        previous=n;
+      }
+      const ring=handoff || !fits(after,resolve) ? 0 : 2*beat;
+      const conflict=rows.find(r=>r.at>tail+1e-6 && !fits(r,resolve));
+      const release=Math.min(end+ring,until-.025,conflict?.at??Infinity,tail+5.5);
+      if (release>tail+.1) put(tail,resolve,release-tail,level);
+      line.cadence={tail,end,release,resolve,part};
+    }
+  }
+
+  class ConnectedStudyEnsemble extends DottedStudyEnsemble {
+    constructor(options) {
+      super(options);
+      this.sawLines=[];
+    }
+    exportRecipe(){return {...super.exportRecipe(),planner:'connected-study'};}
+    snapshot(now){return {...super.snapshot(now),version:74};}
+  }
+
+
+  // Short alternates verses with the same eight-bar chorus chord.
+  // The bridge leads back to the opening tonic for the last chorus.
+  function arcChords(route) {
+    const [home,b,c,d]=route.chords;
+    const iv=climateChord('IVmaj9',[5,9,0,4,7],9);
+    const third=climateChord('iii7',[4,7,11,2],7);
+    const seventh=climateChord('bVIImaj9',[10,2,5,9,0],10);
+    const dominant=climateChord('V9sus4',[7,0,2,5,9],0);
+    if (route.name==='Cool Dorian') {
+      const relative=climateChord('bIIImaj9',[3,7,10,2,5],7);
+      return [home,b,c,relative,seventh,relative,b,c,home];
+    }
+    if (route.name==='Borrowed light') {
+      const minor=climateChord('vi9',[9,0,4,7,11],0);
+      return [home,b,c,iv,minor,iv,c,d,home];
+    }
+    return [home,b,c,d,third,d,iv,dominant,home];
+  }
+
+  // Keep the top of each chord near its previous register. Each row is a
+  // complete voicing even when fewer players are available to perform it.
+  function arcVoicing(tone,chord,previous) {
+    const hz=n=>tone*2**(n/12);
+    const room=[143,185,244,302];
+    const leads=climateMelody(tone,{scale:chord.tones},chord);
+    for (let count=Math.min(4,chord.tones.length);count>=1;count--) {
+      let best=Infinity, chosen;
+      for (const lead of leads) for (const inner of melodyVoicings(tone,chord,count-1,lead)) {
+        const notes=[...inner,lead];
+        const cost=notes.reduce((sum,n,i)=>{
+          const goal=i===count-1 ? 3 : i;
+          const last=previous?.[i===count-1 ? previous.length-1 : i];
+          return sum+Math.abs(12*Math.log2(hz(n)/room[goal]))+
+            (last===undefined ? 0 : 1.4*Math.abs(n-last))+
+            (pc(n)===chord.tones[0] && chord.tones.length>count ? 6 : 0);
+        },0);
+        if (cost<best) {best=cost;chosen=notes;}
+      }
+      if (chosen) return chosen;
+    }
+    throw Error('No short chord fits this tuning.');
+  }
+
+  // The first two choruses and the home chord share a four-note hook.
+  // Choose its register from this seed's opening. In Luminous the bass
+  // changes the meaning of the same upper line on its last appearance.
+  function chorusNotes(tone,theme,chord,home) {
+    const common=chord.tones.filter(n=>home.tones.includes(n));
+    const choices=Array.from({length:37},(_,i)=>i-6).filter(n=>{
+      const hz=tone*2**(n/12);
+      return hz>=165 && hz<=570 && common.includes(pc(n));
+    });
+    const closest=(notes,goal)=>notes.reduce((a,b)=>Math.abs(a-goal)<=Math.abs(b-goal)?a:b);
+    // Follow the direction of this opening and save one more step for
+    // the short pickup. Each chorus keeps the same octave and rhythm.
+    const rising=theme.at(-1)>theme[0];
+    if (rising) choices.reverse();
+    const first=closest(choices.slice(2),theme[0]);
+    const options=choices.slice(1,choices.indexOf(first));
+    const second=closest(options,clamp(theme[2],first-6,first+6));
+    const turn=choices[choices.indexOf(second)-1];
+    return [first,second,turn,second];
+  }
+
+  function arcPattern(frame,bar) {
+    const {cycle,motif,hook}=frame, i=bar%4;
+    const head=(tick,pitch)=>[tick,3,pitch];
+    // First two pitches only. Leave the full rhythm for the chorus.
+    if (cycle===0) {
+      if (bar===7) return [];
+      if (bar===0 || bar===4) return [head(2,hook[0]),[8,0]];
+      if (bar===1 || bar===5) return [head(6,hook[1]),[12,0]];
+      return i===2 ? [[2,1],[6,0],[10,2]] : [[2,0]];
+    }
+    // The two verses use the same offbeat answer in different order.
+    if (cycle===1 || cycle===3) {
+      if (bar===7) return [];
+      const half=bar<4?0:1;
+      const order=cycle===1 ? [0,1,2,3] : [3,2,1,0];
+      if (i===0) return [[2,0],[6,1],head(10,motif[order[half]])];
+      if (i===1) return [[2,1],[6,0],[10,2],...(cycle===3?[[13,1],[14,0]]:[])];
+      if (i===2) return [[2,0],head(6,motif[order[2+half]]),[12,1]];
+      return [[2,1],[6,0]];
+    }
+    // No upper line in the bridge. The final bar clears for the return.
+    if (cycle===5) return bar===7 ? [] : i===0 ? [[0,0],[6,1],[10,2]] :
+      i===1 ? [[2,1],[8,0]] : i===2 ? [[2,0],[6,1]] : [];
+    // Fixed downbeats and a short pickup into the fourth note. The
+    // lower responses get quicker on the repeat and fall away at home.
+    const tune=[[head(0,hook[0])],[head(0,hook[1]),head(10,hook[2])],
+      [head(2,hook[3])],[]][i];
+    if (cycle===6 && bar>=4) return tune;
+    if (i===0) tune.push([6,0]);
+    if (i===1 && cycle===4) tune.splice(1,0,[6,0]);
+    if (i===2) tune.push([8,0],[12,1]);
+    if (i===2 && cycle===4) tune.push([13,2],[14,0]);
+    if (bar===3) tune.push([2,1],[6,0]);
+    return tune;
+  }
+
+  // New Short recipes use the spectral saw renderer and the shared mixer.
+  // Previous dotted-study recipes keep their original conductor.
+  class ArcStudyEnsemble extends DottedStudyEnsemble {
+    constructor(options) {
+      super(options);
+      const bar=240/this.kitBpm, duration=56*bar;
+      // Allow for sub-microsecond roundoff when using a wall clock.
+      const edge=n=>(n*bar-1e-5)/duration;
+      this.studySeconds.short=duration+TAIL+7.45-1e-5;
+      this.form={short:true,duration,edges:[0,edge(8),edge(48),1],phases:[0,1,6]};
+      this.theme=generateOpening(this.seed,this.tone,true).slice(0,4).map(r=>r.lead);
+      const lengths=[8,4,4,8,8,8,4,4,8];
+      const sections=['Introduction','Verse 1','Verse 1','Chorus 1','Verse 2',
+        'Chorus 2','Bridge','Bridge','Final chorus'];
+      let elapsed=0, previous;
+      this.studyLine=arcChords(this.route).map((chord,i)=>{
+        const notes=i===8 ? this.homeNotes : arcVoicing(this.tone,chord,previous);
+        if (!i) this.homeNotes=notes;
+        previous=notes;
+        const row={chord,name:sections[i],at:elapsed*bar,span:lengths[i]*bar,beat:bar/4,
+          original:notes.at(-1),notes,section:i===0?0:i===8?6:1};
+        elapsed+=lengths[i];
+        return row;
+      });
+      this.phrase=this.theme.map(lead=>({lead}));
+      const hook=chorusNotes(this.tone,this.theme,this.studyLine[3].chord,this.studyLine[0].chord);
+      const rng=random(this.seed^0x41524353);
+      for (const [cycle,gain] of [.81,.86,1,.88,1,.78,.92].entries()) {
+        const at=cycle*8*bar;
+        const frame={part:'arc',cycle,bars:8,motif:this.theme,hook};
+        cathedralPhrase(this,at,at+8*bar,gain,{reverse:false,sparse:false,beat:bar/4,frame},rng);
+      }
+    }
+    ensureForm() { /* The complete form is laid out before the players join. */ }
+    state() {
+      const row=this.studyLine[Math.max(0,this.blockIndex-1)];
+      return {...super.state(),formSection:row.name,blockDuration:+this.span.toFixed(2)};
+    }
+    makeBlock(at) {
+      // On resuming after a suspension, pass over missed chords and
+      // retain the original end time, including for late-joining players.
+      const boundary=()=>this.origin+(this.studyLine[this.blockIndex+1]?.at ?? this.form.duration);
+      while (this.blockIndex<this.studyLine.length && boundary()<at+1) this.blockIndex++;
+      const index=this.blockIndex, row=this.studyLine[index];
+      if (!row) {
+        for (const m of this.members.values()) if (!m.ending) {
+          m.ending=true;
+          m.endAt=this.origin+this.form.duration+TAIL;
+        }
+        return [];
+      }
+      const duration=boundary()-at;
+      const events=LeadOrganEnsemble.prototype.makeBlock.call(this,at,{
+        name:row.chord.name,lead:row.original,support:row.notes.slice(0,-1),
+        root:row.chord.tones[0],duration
+      });
+      if (!events.length) return events;
+      const section=this.sectionAt(at);
+      if (section.key!==this.formLog.at(-1)?.key) this.formLog.push({...section,actualStart:at});
+      this.chord=row.chord;
+      this.harmonySerial=index;
+      for(const event of events) {
+        event.formSection=row.section;
+        event.formCycle=0;
+        event.motion='chord';
+        event.chordTones=[...row.chord.tones];
+        const note=event.notes[0];
+        if (note.kind==='bell') {
+          // The bell is a soft attack on one chord tone, never a solo line.
+          note.duration=Math.min(5.4,duration);
+          note.volume=.033;
+          note.production.bellProfile=0;
+          note.production.roomSend=.42;
+          note.envelope=blockEnvelope(event.seed,note.duration,false);
+          note.fmEnvelope=blockFM(event.seed,note.duration);
+        }
+      }
+      this.queueArpeggio(at,row.arpeggio||[],this.origin+row.at);
+      return events;
+    }
+    planDrumBar(w) {
+      const bar=w.bar++, beat=60/w.bpm, at=w.start+bar*4*beat;
+      const rng=random(this.seed^Math.imul(bar+1,0x41524344));
+      const add=(step,kind,duration,velocity,open=false)=>{
+        const t=at+step*beat;
+        if (t>=w.nominalEnd-1e-6) return;
+        const hat=kind==='hat', kick=kind==='kick';
+        this.kitPending.push({id:++this.kitSequence,at:t,performer:this.drummer.id,
+          seed:Math.floor(rng()*4294967296),
+          ...(hat?{hatShade:Math.sin((t-this.origin)*Math.PI*2/73),hatResidue:true}:{}),
+          notes:[{kind,duration,velocity:velocity*(.95+.05*rng()),open,choke:.012,
+            pan:kick?0:hat?.2:-.12,cutoff:kick?360:hat?10300:4500,bpm:w.bpm,
+            windowGain:bar>=36 ? 1-(bar-35)*.12 : 1}]});
+      };
+      for (let i=0;i<4;i++) {
+        add(i,'kick',.42,[.56,.49,.53,.49][i]);
+        const open=bar>=4 && (i===3 && bar%4===3 || i===1 && bar>=20 && bar%2===0);
+        add(i+.5,'hat',open?.54*beat:.05,open?.41:i%2?.31:.37,open);
+        if (open) add(i+.875,'hat',.032,.20);
+        if (i===2 && bar%4===1) add(i+.75,'hat',.035,.19);
+      }
+      if (bar%4===2) add(2.75,'snare',.14,.26);
+      if (bar%8===7) add(3.25,'snare',.13,.21);
+      w.barPlans.push({bar,at,kickSteps:[0,1,2,3],triplet:false});
+    }
+    plan(now) {
+      const result=WarmStudyEnsemble.prototype.plan.call(this,now);
+      return this.dispatchArpeggio(result,now);
+    }
+    exportRecipe(){return {...super.exportRecipe(),planner:'arc-study'};}
+  }
+
   class GranularLeadOrganEnsemble extends ScaleLeadOrganEnsemble {
     constructor(options) {
       super(options);
@@ -4985,7 +5319,7 @@
     const fail = () => { throw Error("This is not a supported Open Modular score."); };
     const number = (n, min, max) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
     const seed = n => number(n, 0, 4294967295) && Number.isInteger(n);
-    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 67, 68, 69, 70, 71, 73].includes(input?.version)) {
+    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 67, 68, 69, 70, 71, 73, 74].includes(input?.version)) {
       const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version);
       if (input.version >= 51 && clean.events.some(event => event.notes.some(note => note.kind === 'ride'))) fail();
       return { ...clean, version: input.version, events: clean.events.map((event, index) => {
@@ -5087,14 +5421,14 @@
         if (arpeggio && n?.kind === 'arpeggio') {
           if (e.performer!=='arpeggio' || e.notes.length!==1 || ++arpCount>400 ||
               e.time-lastArp < (cathedral ? .10 : .20) || !number(n.freq,165,570) ||
-              !number(n.duration,cathedral ? .10 : .18,1.25) || !number(n.volume,0,.028) ||
+              !number(n.duration,cathedral ? .10 : .18,arrangementVersion===74 && n.legato ? 5.5 : 1.25) || !number(n.volume,0,.028) ||
               !number(n.cutoff,690,cathedral ? 2250 : 1600) || !number(n.pan,-.35,.35) ||
-              (arrangementVersion===73 && (!Number.isInteger(n.bpm) || !number(n.bpm,110,130))) ||
+              (arrangementVersion>=73 && (!Number.isInteger(n.bpm) || !number(n.bpm,110,130))) ||
               typeof n.legato!=='boolean' || (n.organ!==undefined && (cathedral || n.organ!==true))) fail();
           lastArp=e.time;
           return {kind:'arpeggio',freq:n.freq,duration:n.duration,volume:n.volume,
             cutoff:n.cutoff,pan:n.pan,legato:n.legato,...(n.organ?{organ:true}:{}),
-            ...(arrangementVersion===73 ? {bpm:n.bpm} : {})};
+            ...(arrangementVersion>=73 ? {bpm:n.bpm} : {})};
         }
         if (singing && n?.kind === 'vowel') {
           if (e.notes.length!==1 || n.part!=='answer' || ++vowels>1 ||
@@ -5272,7 +5606,7 @@
       ...(input.version>=39?{masterBpm:input.masterBpm}:{}),events };
   }
   const api = { VERSION, BELL_PROFILES, MAX_MEMBERS, MAX_UPPER_VOICES, MAX_BELL_ATTACKS, BELL_FLOOR, BELL_CEILING, BASS_FLOOR, BASS_CEILING, bassFloor, validTone, SCORE_SECONDS, MIN_BPM, MAX_BPM, MAX_ATTACKS, MAX_EVENTS, TAIL, roomSeconds, roomProfile, CHORDS, BASS_FAMILIES, ALIGNMENT_WINDOW, ALIGNMENT_RELEASE, ALIGNMENT_COOLDOWN, ENVELOPE_CONTRAST_WINDOW, clock, random, bellEnvelope,
-    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, OpenHatStudyEnsemble, ArpeggioStudyEnsemble, CathedralStudyEnsemble, ArchStudyEnsemble, SpectralStudyEnsemble, DottedStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
+    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, OpenHatStudyEnsemble, ArpeggioStudyEnsemble, CathedralStudyEnsemble, ArchStudyEnsemble, SpectralStudyEnsemble, DottedStudyEnsemble, ArcStudyEnsemble, ConnectedStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OpenModular = api;
 })(globalThis);

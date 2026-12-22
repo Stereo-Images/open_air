@@ -2427,10 +2427,10 @@ test('format-51 restores the exact format-49 bell, organ, bass, drums and room a
  assert.deepEqual(renders[1],renders[0]);
 });
 
-for(const version of [59,60,61,67,68,69,70,71,73]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
+for(const version of [59,60,61,67,68,69,70,71,73,74]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
  const core=require('../modular-core');
  const Planner = {59:core.OpeningStudyEnsemble,60:core.FreeStudyEnsemble,61:core.PulseStudyEnsemble,
-   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble,70:core.CathedralStudyEnsemble,71:core.SpectralStudyEnsemble,73:core.DottedStudyEnsemble}[version];
+   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble,70:core.CathedralStudyEnsemble,71:core.SpectralStudyEnsemble,73:core.DottedStudyEnsemble,74:core.ConnectedStudyEnsemble}[version];
  const ensemble=new Planner({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++) ensemble.join('w'+i,{seed:81+i*136,length:'long',now:0});
  for(let i=0;i<194;i++) ensemble.plan(i/5);
@@ -2505,12 +2505,12 @@ test('spectral saw breath is per strike, reproducible for seed zero and silent a
   assert.equal(live.api.state().nodes,0);
 });
 
-for (const voice of ['organ','saw','cathedral','cathedral legato','spectral','spectral legato','dotted','dotted legato']) test(voice+' arpeggio shares its tuning, filtered voice and envelope across live and WAV',async()=>{
+for (const voice of ['organ','saw','cathedral','cathedral legato','spectral','spectral legato','dotted','dotted legato','dotted tie legato']) test(voice+' arpeggio shares its tuning, filtered voice and envelope across live and WAV',async()=>{
   const dotted=voice.startsWith('dotted');
   const organ=voice==='organ', spectral=dotted||voice.startsWith('spectral');
-  const cathedral=spectral||voice.startsWith('cathedral'), version=dotted?73:spectral?71:cathedral?70:69;
+  const cathedral=spectral||voice.startsWith('cathedral'), version=voice.includes('tie')?74:dotted?73:spectral?71:cathedral?70:69;
   const live=modularAudioHarness(), offline=modularAudioHarness(), audio=live.sandbox.OpenModularAudio;
-  const note={kind:'arpeggio',freq:363,duration:.85,volume:.018,cutoff:1245,pan:-.18,legato:!cathedral||voice.endsWith('legato'),
+  const note={kind:'arpeggio',freq:363,duration:version===74?2.6:.85,volume:.018,cutoff:1245,pan:-.18,legato:!cathedral||voice.endsWith('legato'),
     ...(dotted?{bpm:voice.endsWith('legato')?115:121}:{}),...(organ?{organ:true}:{})};
   const event={time:1,performer:'arpeggio',seed:123,notes:[note],
     spectralMotion:{seed:42,clock:1,level:0,target:0}};

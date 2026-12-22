@@ -5,7 +5,9 @@ const vm = require('node:vm');
 const core = require('../modular-core');
 
 function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2,start=0}={}) {
-  const Planner = arrangement==='dotted' ? core.DottedStudyEnsemble :
+  const Planner = arrangement==='connected' ? core.ConnectedStudyEnsemble :
+    arrangement==='arc' ? core.ArcStudyEnsemble :
+    arrangement==='dotted' ? core.DottedStudyEnsemble :
     arrangement==='spectral' ? core.SpectralStudyEnsemble :
     arrangement==='arch' ? core.ArchStudyEnsemble :
     arrangement==='cathedral' ? core.CathedralStudyEnsemble :
@@ -242,6 +244,118 @@ test('dotted Short returns to the same eight bars with a fuller answer and an ex
       const note=ev.notes[0];
       assert.ok(row.chord.tones.includes((Math.round(12*Math.log2(note.freq/score.tone))+120)%12));
       assert.equal(note.bpm,e.kitBpm);
+    }
+  }
+});
+
+test('Short holds each chord for four or eight bars and brings back its opening voicing',()=>{
+  const routes=new Set();
+  for (const options of [{},{seed:0,tone:110,players:1,drums:false},{seed:4,tone:200,players:8},{seed:5,tone:159,players:3}]) {
+    const {e,score,recipe,arps}=run('short','arc',options);
+    assert.equal(recipe.planner,'arc-study');
+    assert.equal(score.version,73);
+    assert.deepEqual(offline(recipe),score);
+    assert.deepEqual(run('short','arc',{...options,step:.4}).score,score);
+    routes.add(e.route.name);
+    assert.deepEqual(e.studyLine[0].notes,e.studyLine.at(-1).notes);
+    assert.equal(e.studyLine[0].chord.name,e.studyLine.at(-1).chord.name);
+    assert.notEqual(e.studyLine[4].chord.name,e.studyLine[0].chord.name);
+    const bar=240/e.kitBpm;
+    const bells=score.events.filter(ev=>ev.notes[0].kind==='bell'),start=bells[0].time;
+    assert.equal(bells.length,9);
+    assert.deepEqual(bells.map(b=>Math.round((b.time-start)/bar)),[0,8,12,16,24,32,40,44,48]);
+    assert.ok(!score.events.some(ev=>ev.notes.some(n=>n.kind==='vowel')));
+    assert.ok(arps.length>90);
+    for (const ev of arps) {
+      const row=e.studyLine.findLast(r=>r.at<=ev.time-start+1e-6);
+      const note=ev.notes[0];
+      assert.ok(row.chord.tones.includes((Math.round(12*Math.log2(note.freq/score.tone))+120)%12));
+      assert.equal(note.bpm,e.kitBpm);
+      assert.ok(ev.time+note.duration<=start+row.at+row.span+.05);
+    }
+  }
+  assert.equal(routes.size,3);
+});
+
+test('the same hook survives three choruses, a bridge and a change of bass',()=>{
+  for (const seed of [0,4,42]) {
+    const {e,arps}=run('short','arc',{seed});
+    const top=row=>row.arpeggio.filter(a=>a.note.legato).map(a=>[a.note.freq,+a.offset.toFixed(6)]);
+    const line=e.studyLine,theme=top(line[3]);
+    assert.equal(theme.length,8);
+    assert.equal(new Set(theme.map(([pitch])=>pitch)).size,3);
+    assert.deepEqual(top(line[5]),theme);
+    assert.deepEqual(top(line[8]),theme);
+    assert.equal(top(line[6]).length+top(line[7]).length,0);
+    const replies=row=>row.arpeggio.filter(a=>!a.note.legato).length;
+    assert.ok(replies(line[5])>replies(line[3]));
+    assert.ok(replies(line[8])<replies(line[3]));
+    assert.ok(line[5].arpeggio.some(a=>a.note.duration<.18));
+    const alone=run('short','arc',{seed,drums:false}).arps;
+    assert.deepEqual(alone.map(a=>a.notes),arps.map(a=>a.notes));
+  }
+});
+
+test('Long holds a chord tone to each arrival and resumes from that pitch or its nearest neighbour',()=>{
+  for (const [seed,tone,players,drums] of [[42,121,4,true],[22,142,3,false],[44,121,4,true],[63,159,2,true],[0,110,1,false],[1,200,8,true]]) {
+    const options={seed,tone,players,drums};
+    const {e,recipe,arps,score}=run('long','connected',options);
+    assert.equal(recipe.planner,'connected-study');
+    assert.equal(score.version,74);
+    assert.deepEqual(backing(score),backing(run('long','dotted',options).score));
+    assert.deepEqual(offline(recipe),score);
+    const origin=e.events[0].at-e.origin+e.studyLine[0].at;
+    const singer=score.events.find(x=>x.notes[0].kind==='vowel');
+    const lines=e.sawLines.filter(l=>l.notes.length);
+    for (const [i,line] of lines.entries()) {
+      const {tail,end,release,resolve}=line.cadence;
+      assert.ok(release>=end-.03 && release-tail>1.25);
+      const tied=arps.find(a=>Math.abs(a.time+origin-tail)<1e-5);
+      assert.ok(tied && tied.notes[0].legato);
+      assert.ok(Math.abs(tied.notes[0].duration+tail-release)<1e-5);
+      if (lines[i+1]) {
+        const next=lines[i+1].notes[0].note;
+        assert.ok(Math.abs(12*Math.log2(next.freq/tone)-resolve)<2.01);
+      }
+    }
+    for (const {time,notes:[n]} of arps) {
+      const t=time+origin, current=e.studyLine.findLast(r=>r.at<=t+1e-6);
+      const pitch=(Math.round(12*Math.log2(n.freq/tone))+120)%12;
+      assert.ok(current.chord.tones.includes(pitch));
+      assert.ok(!e.studyLine.some(r=>r.at>t && r.at<t+n.duration-.05 && !r.chord.tones.includes(pitch)));
+      if (singer) assert.ok(time+n.duration<=singer.time || time>=singer.time+singer.notes[0].duration);
+    }
+  }
+});
+
+test('extended holds require a legato saw in the new format',()=>{
+  const {score,arps}=run('long','connected');
+  const held=arps.find(a=>a.notes[0].duration>1.25);
+  assert.ok(held);
+  const check=(version,extra)=>core.validateScore({...score,version,
+    events:[{...held,notes:[{...held.notes[0],...extra}]}]});
+  assert.throws(()=>check(73,{}));
+  assert.throws(()=>check(74,{legato:false}));
+  assert.throws(()=>check(74,{duration:5.51}));
+  assert.throws(()=>check(74,{bpm:undefined}));
+  assert.doesNotThrow(()=>check(74,{duration:5.5}));
+});
+
+test('the Short groove stays on one clock from bar 9 to 48 in the live room and in exports',()=>{
+  for (const seed of [0,4,42]) for (const start of [0,1797963467.6328]) {
+    const {e,score}=run('short','arc',{start,seed,step:.4});
+    assert.equal(e.members.size,0);
+    const beat=60/e.kitBpm,select=k=>score.events.filter(ev=>ev.notes[0].kind===k);
+    const [first]=select('bell'),kicks=select('kick'),hats=select('hat');
+    assert.equal(kicks.length,160);
+    assert.equal(hats.length,189);
+    assert.ok(hats.some(h=>h.notes[0].open));
+    assert.equal(select('kit-stop').length,1);
+    assert.ok(Math.abs(select('kit-stop')[0].time-first.time-192*beat)<1e-5);
+    for (const [i,kick] of kicks.entries()) {
+      const at=first.time+(32+i)*beat;
+      assert.ok(Math.abs(kick.time-at)<1e-5);
+      assert.ok(hats.some(h=>Math.abs(h.time-at-.5*beat)<1e-5));
     }
   }
 });

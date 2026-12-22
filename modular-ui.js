@@ -145,7 +145,7 @@
     async function generatePerformance() {
       const recipe = await requestScore("performance");
       if (!recipe?.players?.length) throw Error("Start at least one player first.");
-      const planner = new Worker("modular-export-worker.js?v=modular-89");
+      const planner = new Worker("modular-export-worker.js?v=modular-90");
       try {
         return await new Promise((resolve, reject) => {
           planner.onmessage = ({ data }) => {
@@ -191,7 +191,8 @@
       try {
         const seed = crypto.getRandomValues(new Uint32Array(1))[0];
         const arrangement = $("arrangement").value;
-        const version = arpeggios[arrangement]?.version ?? 68;
+        const version = arrangement==="cathedral" && $("modularLength").value==="long" ?
+          74 : arpeggios[arrangement]?.version ?? 68;
         if (!await audio.start(seed, version) || request !== revision) return;
         configure();
         post({ type: "play", tone, seed, arrangement });
@@ -259,7 +260,7 @@
     function connect() {
       if (worker) { worker.port.postMessage({ type: "disconnect" }); worker.port.close(); }
       ready = false;
-      worker = new SharedWorker(new URL("modular-worker.js?v=modular-89", location.href), { name: `open-modular-89-${room}` });
+      worker = new SharedWorker(new URL("modular-worker.js?v=modular-90", location.href), { name: `open-modular-90-${room}` });
       worker.onerror = () => fail("Modular could not connect. Reload this page to try again.");
       worker.port.onmessageerror = () => fail("The ensemble connection failed. Reload to try again.");
       worker.port.onmessage = ({ data }) => {
