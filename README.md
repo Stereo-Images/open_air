@@ -15,7 +15,7 @@ This branch adds an **Arrangement** menu to the desktop player. Run this branch 
 | Original | The original bell line over the shared groove | 68 |
 | Melody | The bell leaves a phrase unfinished and supplies the missing note later | 68 |
 | Melody + choir | A sustained voice takes the same note and opens from “oh” to “ah” as the harmony moves beneath it | 68 |
-| **Cathedral saw + dotted delay** | Short brings back a four-note chorus over nine sustained chords. Long connects its runs with held notes and keeps the choir and changing pulse. | Short 73, Long 74 |
+| **Cathedral saw + dotted delay** | Short brings back a four-note chorus in half-time when the opening chord returns. Long connects its runs with held notes and keeps the choir and changing pulse. | Short 73, Long 74 |
 | Melody + choir + soft saw | The earlier line with a softer attack | 69 |
 | Melody + choir + organ arpeggio | The same earlier line with the organ registration | 69 |
 
@@ -35,7 +35,9 @@ The second-half hi-hat pattern applies to Long and the earlier Short forms. The 
 
 Select **Short** in each melodic window and press **Play** with **Cathedral saw + dotted delay**. Four melodic windows and a drummer give the full arrangement. A single player can still play the bell and saw. With fewer players the inner voices thin out. The timing stays the same with the drummer off.
 
-The saw uses the opening generator to shape a verse and a four-note chorus. Each chorus repeats the same tune twice. The pitches belong to both the first chorus chord and the final chord, so the bass can change under a familiar melody. The longer notes carry the tune. Quick, lower notes answer them. A soft bell marks the top of each new chord while the organ and bass sustain. There is no separate bell melody, vocal passage or tempo change. Each column below gives the length of a single chord in bars.
+The saw uses the opening generator to shape a verse and a four-note chorus. Each chorus repeats the same tune twice. The pitches belong to both the first chorus chord and the final chord, so the bass can change under a familiar melody. The longer notes carry the tune. Quick, lower notes answer them. A soft bell marks the top of each new chord while the organ and bass sustain. The first bell and a softer bass get two bars before the saw answers with three notes from the chorus. The bell stays within the chord and the choir sits out.
+
+The tempo stays fixed throughout. With a drummer, the last chord brings the only half-time passage. The kick lands on beats one and three, the snare accents three and the hats keep the subdivisions moving. Light pickups lead into the second and fourth snare accents. The saw and its dotted echoes keep their pace. Each column below gives the length of a single chord in bars.
 
 | Route | 8 | 4 | 4 | 8 | 8 | 8 | 4 | 4 | 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -45,15 +47,16 @@ The saw uses the opening generator to shape a verse and a four-note chorus. Each
 
 | Bars | Section | What to listen for in Luminous, seed 42 at 121 Hz |
 | --- | --- | --- |
-| 1–8 | Introduction | At **0:02** the saw hints at the first two notes of the chorus over Imaj9. |
+| 1–8 | Introduction | At **0:02** the bell sounds over Imaj9. At **0:06** the saw answers with the last three notes of the hook. |
 | 9–16 | Verse 1 | At **0:18** the change to ii7 brings in a quarter-note kick and offbeat hats. The beat stays at 121 BPM. A bar of space sets up the hook. |
 | 17–24 | Chorus 1 | At **0:34** the full tune comes in over vi9. The upper notes are approximately 305, 242, 228 and 242 Hz. |
 | 25–32 | Verse 2 | At **0:50** the bass moves to iii7 and the saw reverses the order of its verse notes. |
 | 33–40 | Chorus 2 | At **1:06** vi9 returns with the same upper line, sixteenth-note replies and open hats. |
-| 41–48 | Bridge | At **1:22** the hook drops out. The bass moves to IV and then to a suspended dominant. The drums soften. |
-| 49–56 | Final chorus | At **1:37** the drums stop. The tune returns over the opening major ninth. The last four bars keep only the upper line over the chord. |
+| 41–48 | Bridge | At **1:22** the hook drops out. The bass moves to IV. At **1:29** the drums soften under four bars of V9sus4. |
+| 49–54 | Final chorus | At **1:37** the suspended chord resolves to the opening major ninth. The chorus returns with six bars of half-time drums. The hats thin out as the kit fades. |
+| 55–56 | Release | At **1:49** the kit drops out. The upper line finishes over the held chord and the room rings out. |
 
-The 56-bar form applies to every new Short seed in this arrangement. The route, tempo, pitches and timbres come from the seed and the players. The four players in this example use seeds 81, 217, 353 and 489, with drummer 91. New Short exports use the `arc-study` recipe. Existing `dotted-study` Short recipes retain their free opening, two-bar changes, choir and changing pulse.
+The 56-bar form applies to every new Short seed in this arrangement. The route, tempo, pitches and timbres come from the seed and the players. The four players in this example use seeds 81, 217, 353 and 489, with drummer 91. New Short exports use the `arrival-study` recipe. Saved `arc-study` recipes keep the early saw entry and drumless final chorus. Existing `dotted-study` Short recipes retain their free opening, two-bar changes, choir and changing pulse.
 
 ### The spectral saw
 
@@ -109,7 +112,7 @@ In the other arrangements, Short scales the durations to 40%, with a minimum of 
 
 The bell keeps one harmonic profile throughout the study. Its two carriers sit about 1.2 cents either side of the written pitch, with a 2:1 FM ratio, a base modulation index of 0.85 and a 72/28 balance. Bells use the pitch-relative filter, per-strike FM curves, 5 ms attack and the original room send except for the softer chord attacks in Short with cathedral saw. Organ voices keep their 0.18–0.4 second attack, 0.45 second release, slow flange, filter movement and 30% send throughout. The closing fade remains. Earlier scores keep their own rendering paths.
 
-**Short lasts about 2–3 minutes; Long lasts 10–15 minutes, including the room decay.** New windows share the original study clock. Short with cathedral saw has eight bars of introduction, forty bars of steady groove and an eight-bar return. The other Short arrangements add an open space after the groove. Long moves from opening to first groove, open space, main groove, recollection and coda. Its main groove continues into recollection on the same clock, thinning toward the ending instead of restarting after another long dropout.
+**Short lasts about 2–3 minutes; Long lasts 10–15 minutes, including the room decay.** New windows share the original study clock. Short with cathedral saw has eight bars of introduction, forty bars of steady groove, six bars of half-time drums and two closing bars without drums. The other Short arrangements add an open space after the groove. Long moves from opening to first groove, open space, main groove, recollection and coda. Its main groove continues into recollection on the same clock, thinning toward the ending instead of restarting after another long dropout.
 
 New performances choose roughly equally among three harmonic climates. The following four-chord cycles and percussion changes describe Long and the other Short arrangements. For the default Short, see [Short with cathedral saw](#short-with-cathedral-saw). The examples use C for readability. The root control sets the actual tuning.
 
@@ -135,7 +138,7 @@ The low-pass opens from 22% of the normal cutoff to full brightness on beats two
 
 ## Sixteen bars of changing pulse
 
-Short with cathedral saw keeps a constant pulse. The other Short arrangements start with sparse offbeats and reserve sixteen bars of the groove for the change.
+Short with cathedral saw keeps a constant tempo and switches to half-time drums on the final chord. The other Short arrangements start with sparse offbeats and reserve sixteen bars of the groove for the change.
 
 Long leaves the last bar of each sixteen-bar phrase in the first groove free of new drum attacks. Bells, organ and echoes continue. The second groove establishes the beat for sixteen bars before the rates begin to change. Both lengths leave a small gap in the hats at eight-bar boundaries before the transition.
 
@@ -157,7 +160,7 @@ The closing hat echoes gently darken from 8 kHz to 4.5 kHz while their gain fade
 
 ## Drum windows and room motion
 
-The optional drummer follows the reference's seeded **110–130 BPM** passages, with tempo fixed within each passage. Its 808-style kit establishes a dry foreground against the wet bells and organ. The kick establishes quarter notes during the active grooves. Across Long’s closing recollection, it thins to half notes, then occasional downbeats, then silence. Snare punctuation stops, and hats lose density and level as the coda approaches. Closed/open metallic hats retain a remembered four-bar motif, with offbeat pickups, brief sixteenth-note flurries and deliberate holes; at most six hats sound per bar before the transition, and up to twelve after it. Occasional snare punctuation stays sparse: at most one per eight bars, with an 88% offbeat preference. The open and closed eighth notes stay on the beat grid. Only the light sixteenth pickups in the restored pattern swing.
+The optional drummer follows the reference's seeded **110–130 BPM** passages, with tempo fixed within each passage. Its 808-style kit establishes a dry foreground against the wet bells and organ. The kick establishes quarter notes during the active grooves. Across Long’s closing recollection, it thins to half notes, then occasional downbeats, then silence. Snare punctuation stops, and hats lose density and level as the coda approaches. Closed/open metallic hats retain a remembered four-bar motif, with offbeat pickups, brief sixteenth-note flurries and deliberate holes; at most six hats sound per bar before the transition, and up to twelve after it. Outside the cathedral saw Short arrangement, the sparse snare pattern allows at most one accent per eight bars with an 88% offbeat preference. In the final chorus of that Short arrangement the snare marks beat three of each half-time bar. The open and closed eighth notes stay on the beat grid. Only the light sixteenth pickups in the restored pattern swing.
 
 Long performances with a drummer add one muted three-tap snare pickup before the second rhythmic stretch. The taps occupy the last one-and-a-half beats, rise gently in level, and finish half a beat before the entry. Short performances and ordinary chord changes receive no pickup.
 

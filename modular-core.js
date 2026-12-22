@@ -5222,7 +5222,7 @@
     planDrumBar(w) {
       const bar=w.bar++, beat=60/w.bpm, at=w.start+bar*4*beat;
       const rng=random(this.seed^Math.imul(bar+1,0x41524344));
-      const add=(step,kind,duration,velocity,open=false)=>{
+      const add=(step,kind,duration,velocity,open=false,gain)=>{
         const t=at+step*beat;
         if (t>=w.nominalEnd-1e-6) return;
         const hat=kind==='hat', kick=kind==='kick';
@@ -5231,8 +5231,14 @@
           ...(hat?{hatShade:Math.sin((t-this.origin)*Math.PI*2/73),hatResidue:true}:{}),
           notes:[{kind,duration,velocity:velocity*(.95+.05*rng()),open,choke:.012,
             pan:kick?0:hat?.2:-.12,cutoff:kick?360:hat?10300:4500,bpm:w.bpm,
-            windowGain:bar>=36 ? 1-(bar-35)*.12 : 1}]});
+            windowGain:gain ?? (bar>=36 ? 1-(bar-35)*.12 : 1)}]});
       };
+      if (w.halfTimeAt!==undefined && at>=w.halfTimeAt-1e-5) {
+        const index=Math.round((at-w.halfTimeAt)/(4*beat));
+        this.planFinalBar(index,beat,add);
+        w.barPlans.push({bar,at,kickSteps:[0,2],triplet:false});
+        return;
+      }
       for (let i=0;i<4;i++) {
         add(i,'kick',.42,[.56,.49,.53,.49][i]);
         const open=bar>=4 && (i===3 && bar%4===3 || i===1 && bar>=20 && bar%2===0);
@@ -5249,6 +5255,62 @@
       return this.dispatchArpeggio(result,now);
     }
     exportRecipe(){return {...super.exportRecipe(),planner:'arc-study'};}
+  }
+
+  // A half-time arrival for Short. Keep the old Arc recipe available so
+  // saved scores and the original four-on-the-floor takes still match.
+  class ArrivalStudyEnsemble extends ArcStudyEnsemble {
+    constructor(options) {
+      super(options);
+      const opening=this.studyLine[0], beat=opening.beat;
+      // Let the bell and organ speak alone for two bars. The saw answers
+      // with three pitches from the chorus, then joins the original figure.
+      // Reuse its timbres so no later note draws a different random value.
+      const hook=this.studyLine[3].arpeggio.filter(a=>a.note.legato).slice(0,4);
+      const start=hook[1].note.freq===this.tone*2**(opening.original/12) ? 0 : 1;
+      const answer=[8.5,12,14.5].map((step,i)=>{
+        const {note,seed}=hook[start+i];
+        return {offset:step*beat,seed,note:{...note,
+          duration:[2,1.5,1.1][i]*beat,volume:note.volume*[.65,.73,.8][i]}};
+      });
+      opening.arpeggio=[...answer,...opening.arpeggio.filter(a=>a.offset>=16*beat)];
+    }
+    makeBlock(at) {
+      const events=super.makeBlock(at);
+      for (const {block,notes:[note]} of events) if (block===0) {
+        if (note.kind==='bass') note.volume*=.72;
+        if (note.kind==='bell') note.volume*=.86;
+      }
+      return events;
+    }
+    startFormWindow(cue,section,deadline) {
+      super.startFormWindow(cue,section,deadline);
+      const w=this.drumWindow;
+      if (!w) return;
+      // Anchor the turn to the return of the tonic, even with a late
+      // drummer. Leave the final two bars to the harmony and room.
+      const bar=240/w.bpm;
+      w.halfTimeAt=this.origin+this.studyLine.at(-1).at;
+      w.end=w.nominalEnd=w.kickEnd=w.halfTimeAt+6*bar;
+      w.bars=Math.round((w.end-w.start)/bar);
+    }
+    planFinalBar(index,beat,add) {
+      const gain=[1,1,.97,.91,.72,.44][index];
+      const hit=(step,kind,duration,velocity,open=false)=>add(step,kind,duration,velocity,open,gain);
+      hit(0,'kick',.42,index===0?.72:.64);
+      hit(2,'kick',.42,.45);
+      hit(2,'snare',.18,.43);
+      // A light pickup every other bar and open/closed hats keep a
+      // subdivision audible without moving the melody or dotted echoes.
+      if (index===1 || index===3) hit(1.75,'snare',.11,.19);
+      for (const step of [1,3]) {
+        const open=step===3 && index<4 && index%2===0;
+        hit(step,'hat',open?.56*beat:.056,open?.40:.34,open);
+        if (index<4) hit(step+.5,'hat',.043,.22);
+      }
+      if (index<3) hit(.5,'hat',.045,.25);
+    }
+    exportRecipe(){return {...super.exportRecipe(),planner:'arrival-study'};}
   }
 
   class GranularLeadOrganEnsemble extends ScaleLeadOrganEnsemble {
@@ -5606,7 +5668,7 @@
       ...(input.version>=39?{masterBpm:input.masterBpm}:{}),events };
   }
   const api = { VERSION, BELL_PROFILES, MAX_MEMBERS, MAX_UPPER_VOICES, MAX_BELL_ATTACKS, BELL_FLOOR, BELL_CEILING, BASS_FLOOR, BASS_CEILING, bassFloor, validTone, SCORE_SECONDS, MIN_BPM, MAX_BPM, MAX_ATTACKS, MAX_EVENTS, TAIL, roomSeconds, roomProfile, CHORDS, BASS_FAMILIES, ALIGNMENT_WINDOW, ALIGNMENT_RELEASE, ALIGNMENT_COOLDOWN, ENVELOPE_CONTRAST_WINDOW, clock, random, bellEnvelope,
-    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, OpenHatStudyEnsemble, ArpeggioStudyEnsemble, CathedralStudyEnsemble, ArchStudyEnsemble, SpectralStudyEnsemble, DottedStudyEnsemble, ArcStudyEnsemble, ConnectedStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
+    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, OpenHatStudyEnsemble, ArpeggioStudyEnsemble, CathedralStudyEnsemble, ArchStudyEnsemble, SpectralStudyEnsemble, DottedStudyEnsemble, ArcStudyEnsemble, ArrivalStudyEnsemble, ConnectedStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OpenModular = api;
 })(globalThis);

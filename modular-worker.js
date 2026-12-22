@@ -1,6 +1,6 @@
 /* A shared conductor, with one explicitly started audio host for every voice. */
 "use strict";
-importScripts("modular-core.js?v=modular-90");
+importScripts("modular-core.js?v=modular-91");
 const { ArpeggioStudyEnsemble, OpenHatStudyEnsemble, clock } = OpenModular;
 const clients = new Map();
 let ensemble = null, host = null, nextId = 0, lastState = 0, performanceLength = null, performanceRecipe = null;
@@ -97,7 +97,7 @@ self.onconnect = ({ ports: [port] }) => {
           if (players.filter(p=>p.config.role!=='drummer').length > OpenModular.MAX_MEMBERS) throw Error("Open at most eight player windows in this room.");
           const short = players.every(p=>p.config.role==='drummer'||p.config.length==='short');
           const Planner = data.arrangement==='cathedral' ?
-            (short ? OpenModular.ArcStudyEnsemble : OpenModular.ConnectedStudyEnsemble) :
+            (short ? OpenModular.ArrivalStudyEnsemble : OpenModular.ConnectedStudyEnsemble) :
             ['arpeggio','organ-arp'].includes(data.arrangement) ? ArpeggioStudyEnsemble : OpenHatStudyEnsemble;
           ensemble = new Planner({ seed: data.seed >>> 0, tone: data.tone, now, arrangement:data.arrangement });
           host = client.id;

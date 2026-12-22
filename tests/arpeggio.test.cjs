@@ -5,7 +5,8 @@ const vm = require('node:vm');
 const core = require('../modular-core');
 
 function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2,start=0}={}) {
-  const Planner = arrangement==='connected' ? core.ConnectedStudyEnsemble :
+  const Planner = arrangement==='arrival' ? core.ArrivalStudyEnsemble :
+    arrangement==='connected' ? core.ConnectedStudyEnsemble :
     arrangement==='arc' ? core.ArcStudyEnsemble :
     arrangement==='dotted' ? core.DottedStudyEnsemble :
     arrangement==='spectral' ? core.SpectralStudyEnsemble :
@@ -341,7 +342,7 @@ test('extended holds require a legato saw in the new format',()=>{
   assert.doesNotThrow(()=>check(74,{duration:5.5}));
 });
 
-test('the Short groove stays on one clock from bar 9 to 48 in the live room and in exports',()=>{
+test('the earlier Short groove stays on one clock from bar 9 to 48 in the live room and in exports',()=>{
   for (const seed of [0,4,42]) for (const start of [0,1797963467.6328]) {
     const {e,score}=run('short','arc',{start,seed,step:.4});
     assert.equal(e.members.size,0);
@@ -357,6 +358,49 @@ test('the Short groove stays on one clock from bar 9 to 48 in the live room and 
       assert.ok(Math.abs(kick.time-at)<1e-5);
       assert.ok(hats.some(h=>Math.abs(h.time-at-.5*beat)<1e-5));
     }
+  }
+});
+
+test('Short opens with space for the bell and keeps the original verses, bridge and chorus tune',()=>{
+  for (const options of [{},{seed:4,tone:200,players:8},{seed:0,tone:110,players:1,drums:false}]) {
+    const {e,score,recipe,arps}=run('short','arrival',options);
+    const old=run('short','arc',options);
+    assert.equal(recipe.planner,'arrival-study');
+    assert.equal(score.version,73);
+    assert.deepEqual(offline(recipe),score);
+    assert.deepEqual(run('short','arrival',{...options,step:.4}).score,score);
+    const beat=60/e.kitBpm;
+    const bells=score.events.filter(ev=>ev.notes[0].kind==='bell');
+    assert.equal(bells.length,9);
+    assert.ok(Math.abs(arps[0].time-bells[0].time-8.5*beat)<1e-6);
+    assert.notEqual(arps[0].notes[0].freq,bells[0].notes[0].freq);
+    const hook=e.studyLine[3].arpeggio.filter(a=>a.note.legato).map(a=>a.note.freq);
+    assert.ok(arps.slice(0,3).every(ev=>hook.includes(ev.notes[0].freq)));
+    const corePart=s=>s.events.filter(x=>x.time>=bells[1].time-1e-6 &&
+      (x.time<bells.at(-1).time-1e-6 || x.performer!=='d')).map(({id,spectralMotion,...ev})=>ev);
+    assert.deepEqual(corePart(score),corePart(old.score));
+    if (options.drums===false) assert.ok(!score.events.some(ev=>ev.performer==='d'));
+  }
+});
+
+test('only the homecoming gets half-time kicks and a beat-three snare before two clear bars',()=>{
+  for (const seed of [42,0,4]) for (const start of [0,1797963467.6328]) {
+    const {e,score}=run('short','arrival',{start,seed,step:.4});
+    const select=kind=>score.events.filter(ev=>ev.notes[0].kind===kind);
+    const bells=select('bell'), beat=60/e.kitBpm, home=bells.at(-1).time;
+    const kicks=select('kick'),snare=select('snare'),hats=select('hat');
+    assert.equal(e.members.size,0);
+    assert.equal(kicks.length,172);
+    assert.ok(kicks.slice(0,160).every((k,i)=>Math.abs(k.time-bells[1].time-i*beat)<1e-5));
+    assert.ok(kicks.slice(160).every((k,i)=>Math.abs(k.time-home-i*2*beat)<1e-5));
+    for (let i=0;i<6;i++) {
+      assert.ok(snare.some(s=>Math.abs(s.time-home-(4*i+2)*beat)<1e-5));
+    }
+    assert.ok(hats.some(h=>h.time>home && h.notes[0].open));
+    assert.ok(kicks.at(-1).notes[0].windowGain<.5);
+    assert.equal(select('kit-stop').length,1);
+    assert.ok(Math.abs(select('kit-stop')[0].time-home-24*beat)<1e-5);
+    assert.ok([...kicks,...snare,...hats].every(h=>h.time<home+24*beat));
   }
 });
 
