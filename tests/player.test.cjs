@@ -2427,10 +2427,10 @@ test('format-51 restores the exact format-49 bell, organ, bass, drums and room a
  assert.deepEqual(renders[1],renders[0]);
 });
 
-for(const version of [59,60,61,67,68,69,70,71]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
+for(const version of [59,60,61,67,68,69,70,71,72]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
  const core=require('../modular-core');
  const Planner = {59:core.OpeningStudyEnsemble,60:core.FreeStudyEnsemble,61:core.PulseStudyEnsemble,
-   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble,70:core.CathedralStudyEnsemble,71:core.SpectralStudyEnsemble}[version];
+   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble,70:core.CathedralStudyEnsemble,71:core.SpectralStudyEnsemble,72:core.VocoderStudyEnsemble}[version];
  const ensemble=new Planner({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++) ensemble.join('w'+i,{seed:81+i*136,length:'long',now:0});
  for(let i=0;i<194;i++) ensemble.plan(i/5);
@@ -2486,6 +2486,42 @@ test('a single pitched vowel is seeded, windowed and follows the performing mix 
   for (const path of [channel.dry,channel.wet]) assert.equal(path.gain.events.at(-1)[1],0);
   assert.ok(audio.scheduleBatch([{...event,at:4}]));
   assert.deepEqual(sources()[1].buffer.getChannelData(0),l);
+});
+
+test('vocoder chords have identical clipped stereo vowels live and offline, with a separate mix channel', async()=>{
+  const live=modularAudioHarness(), offline=modularAudioHarness(), audio=live.sandbox.OpenModularAudio;
+  await audio.start(42,72);
+  const mix=audible=>audio.setMix([{id:'vocoder',kind:'vocoder',audible,mode:audible?null:'mute'}]);
+  mix(true);
+  const note={kind:'vocoder',pitches:[181,242,362],duration:.11,syllable:'oh',volume:.022,pan:-.18};
+  const events=['oh','ah'].map((syllable,i)=>({time:1+i*.25,performer:'vocoder',seed:0,
+    notes:[{...note,syllable}],spectralMotion:{seed:42,clock:1+i*.25,level:0,target:0}}));
+  const score={format:'open-modular',seed:42,version:72,tone:121,events};
+  assert.ok(audio.scheduleBatch(events.map(e=>({...e,at:e.time}))));
+  const ctx=live.contexts[0], channel=live.api.state().bus.channels.get('vocoder');
+  const pending=offline.sandbox.OpenModularAudio.export(score),out=offline.contexts[0];
+  for(const s of out.suspensions){out.currentTime=s.time;s.resolve();await new Promise(resolve=>setImmediate(resolve));}
+  const sources=c=>c.nodes.filter(n=>n.kind==='bufferSource' && n.buffer?.length===2640);
+  const [oh,ah]=sources(ctx);
+  assert.equal(sources(ctx).length,2);
+  assert.equal(sources(out).length,2);
+  assert.ok(oh.connections.includes(channel.dry));
+  assert.equal(oh.connections.find(s=>s.connections?.includes(channel.wet)).gain.value,.12);
+  for(const [i,source] of [oh,ah].entries()) {
+    for(let side=0;side<2;side++) {
+      const data=source.buffer.getChannelData(side);
+      assert.ok(data.every(Number.isFinite) && data.some(v=>Math.abs(v)>.003));
+      assert.ok(Math.abs(data[0])<1e-7 && Math.abs(data.at(-1))<1e-7);
+      assert.deepEqual(data,sources(out)[i].buffer.getChannelData(side));
+    }
+    assert.ok(source.buffer.getChannelData(0).some((v,j)=>Math.abs(v-source.buffer.getChannelData(1)[j])>.0001));
+  }
+  assert.ok(oh.buffer.getChannelData(0).some((v,i)=>Math.abs(v-ah.buffer.getChannelData(0)[i])>.0001));
+  mix(false);
+  for(const path of [channel.dry,channel.wet]) assert.equal(path.gain.events.at(-1)[1],0);
+  out.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
+  audio.stop();live.advance(.2);
+  assert.equal(live.api.state().nodes,0);
 });
 
 test('spectral saw breath is per strike, reproducible for seed zero and silent at zero volume', async()=>{

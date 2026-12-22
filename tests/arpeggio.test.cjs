@@ -5,7 +5,8 @@ const vm = require('node:vm');
 const core = require('../modular-core');
 
 function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2,start=0}={}) {
-  const Planner = arrangement==='spectral' ? core.SpectralStudyEnsemble :
+  const Planner = arrangement==='vocoder' ? core.VocoderStudyEnsemble :
+    arrangement==='spectral' ? core.SpectralStudyEnsemble :
     arrangement==='arch' ? core.ArchStudyEnsemble :
     arrangement==='cathedral' ? core.CathedralStudyEnsemble :
     arrangement==='choir' ? core.OpenHatStudyEnsemble : core.ArpeggioStudyEnsemble;
@@ -104,6 +105,45 @@ for (const length of ['short','long']) {
       assert.deepEqual(offline(prior.recipe),prior.score);
     }
   });
+  test(length+' vocoder picks its spots in ordinary play and preserves every other event',()=>{
+    const strip=s=>s.events.filter(x=>x.performer!=='vocoder').map(({id,...event})=>event);
+    for (const options of [{},{seed:6,players:8,tone:200,drums:false},{seed:17,players:1,tone:110}]) {
+      const {e,score,recipe}=run(length,'vocoder',options);
+      const old=run(length,'spectral',options);
+      assert.equal(recipe.planner,'vocoder-study');
+      assert.equal(recipe.arrangement,'vocoder');
+      assert.equal(score.version,72);
+      assert.deepEqual(strip(score),strip(old.score));
+      assert.deepEqual(offline(recipe),score);
+      const hits=score.events.filter(ev=>ev.performer==='vocoder');
+      assert.equal(hits.length,e.studyLine.flatMap(row=>row.vocoder||[]).length);
+      if (!options.seed) {
+        assert.ok(hits.some(ev=>ev.notes[0].syllable==='oh'));
+        assert.ok(hits.some(ev=>ev.notes[0].syllable==='ah'));
+        const groups=hits.filter((ev,i)=>!i||ev.time-hits[i-1].time>4);
+        assert.equal(groups.length,length==='short'?1:3);
+        assert.deepEqual(run(length,'vocoder',{step:.1}).score,score);
+      }
+      const offset=e.events[0].at-e.origin+e.studyLine[0].at;
+      for (const event of hits) {
+        const n=event.notes[0], t=event.time+offset;
+        const row=e.studyLine.findLast(r=>r.at<=t+1e-6);
+        assert.ok(!row.voice && !row.hint && row.underVoice===undefined);
+        assert.ok((length==='short'?[1]:[1,2,4]).includes(row.section));
+        assert.ok(n.duration<=.15 && n.duration>=.06);
+        assert.equal(n.pitches.length,3);
+        const pcs=n.pitches.map(f=>(Math.round(12*Math.log2(f/score.tone))+120)%12);
+        assert.equal(new Set(pcs).size,3);
+        assert.ok(pcs.every(p=>row.chord.tones.includes(p)));
+        if (length==='short' && e.drumWindows[0]) {
+          const w=e.drumWindows[0], now=event.time+e.events[0].at;
+          assert.ok(now>=e.rhythmShiftAt+64*60/w.bpm-1e-6);
+          assert.ok(now+n.duration<w.start+w.openHats.start*60/w.bpm);
+        }
+        assert.ok(old.arps.every(a=>a.time+a.notes[0].duration<=event.time || a.time>=event.time+n.duration));
+      }
+    }
+  });
   for (const arrangement of ['arpeggio','cathedral','arch','spectral'])
   test(length+' '+arrangement+' follows the generated chords, leaving the voice and tempo transition clear',()=>{
     for(const [seed,tone,players,drums] of [[42,121,4,true],[0,110,1,false],[6,200,8,true],[17,142,3,false]]) {
@@ -170,6 +210,26 @@ test('the arch takes its pitches from the ensemble and recalls the opening figur
       }
     }
   }
+});
+test('a shared chord keeps both the saw phrase and the later vocoder attacks',()=>{
+  const {e,score,arps}=run('short','vocoder',{seed:21});
+  assert.ok(e.studyLine.some(row=>row.arpeggio?.length && row.vocoder?.length));
+  assert.equal(arps.length, e.studyLine.flatMap(row=>row.arpeggio||[]).length);
+  assert.equal(score.events.filter(ev=>ev.performer==='vocoder').length,
+    e.studyLine.flatMap(row=>row.vocoder||[]).length);
+  const parts=s=>s.events.filter(ev=>ev.performer!=='vocoder').map(({id,...ev})=>ev);
+  assert.deepEqual(parts(score),parts(run('short','spectral',{seed:21}).score));
+});
+test('vocoder import bounds the chord, vowel, spacing, renderer and performer',()=>{
+  const {score}=run('short','vocoder');
+  const event=score.events.find(e=>e.performer==='vocoder'), note=event.notes[0];
+  const only={...score,events:[event]};
+  for(const edit of [{duration:1},{volume:.05},{syllable:'other'},{pan:2},
+    {pitches:[200,300]},{pitches:[190,190,230]},{pitches:[200,250,800]}])
+    assert.throws(()=>core.validateScore({...only,events:[{...event,notes:[{...note,...edit}]}]}));
+  assert.throws(()=>core.validateScore({...only,version:71}));
+  assert.throws(()=>core.validateScore({...only,events:[{...event,performer:'arpeggio'}]}));
+  assert.throws(()=>core.validateScore({...only,events:[event,{...event,time:event.time+.1}]}));
 });
 test('cathedral scores bound the new pitches, envelopes and sixteenth pickups',()=>{
   const {score,arps}=run('short','cathedral'),event=arps[0],note=event.notes[0];

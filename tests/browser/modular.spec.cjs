@@ -140,8 +140,13 @@ test('live mix follows individual players across windows and keeps the automatic
   await pressed(other, 'Solo Player 2');
   await other.close();
   await expect(page.locator('#resetMix')).toBeDisabled();
-  await expect(page.locator('.mix-name')).toHaveText(['Player 1 · Here','Arpeggio','Drums']);
+  await expect(page.locator('.mix-name')).toHaveText(['Player 1 · Here','Arpeggio','Vocoder','Drums']);
   await expect(page.locator('.mix-quiet')).toHaveCount(0);
+  await button(page, 'Solo Vocoder').click();
+  await pressed(drummer, 'Solo Vocoder');
+  await button(drummer, 'Mute Vocoder').click();
+  await pressed(page, 'Solo Vocoder', false);
+  await pressed(page, 'Mute Vocoder');
   await button(page, 'Mute Drums').click();
   await page.locator('#modularStop').click();
   await pressed(drummer, 'Mute Drums', false);
@@ -335,12 +340,14 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const scoreFile = await downloading;
   const scoreBytes = await fs.readFile(await scoreFile.path());
   const score = validateScore(JSON.parse(scoreBytes.toString('utf8')));
-  expect(score.version).toBe(71);
-  expect(new Set(score.events.map(e => e.performer)).size).toBe(6);
+  expect(score.version).toBe(72);
+  const pulses=score.events.filter(e=>e.performer==='vocoder');
+  expect(new Set(score.events.map(e => e.performer)).size).toBe(pulses.length?7:6);
+  for(const e of pulses) expect(e.notes[0].pitches).toHaveLength(3);
   const kinds = new Set(score.events.flatMap(e => e.notes.map(n => n.kind)));
   expect(kinds.has('ride')).toBe(false);
   for (const kind of ['bell', 'organ', 'bass', 'kick', 'hat', 'arpeggio']) expect(kinds.has(kind)).toBe(true);
-  for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'kit-stop', 'kit-level', 'vowel', 'arpeggio']).toContain(kind);
+  for (const kind of kinds) expect(['bell', 'organ', 'bass', 'kick', 'hat', 'snare', 'kit-stop', 'kit-level', 'vowel', 'arpeggio', 'vocoder']).toContain(kind);
   // The final figure leaves a breath while the accompaniment finishes its hold.
   expect(Math.max(...score.events.map(e => e.time + e.notes[0].duration))).toBeGreaterThanOrEqual(100);
   let last, repeated = 0;
@@ -941,14 +948,21 @@ test('the starting player chooses the arrangement and a vocal score loads in the
   const peer=await context.newPage();
   await open(page,'vocal-comparison');
   await open(peer,'vocal-comparison');
-  await expect(page.locator('#arrangement')).toHaveValue('cathedral');
-  for (const option of ['cathedral','melody','original','arpeggio','organ-arp','choir']) {
+  await expect(page.locator('#arrangement')).toHaveValue('vocoder');
+  for (const option of ['vocoder','cathedral','melody','original','arpeggio','organ-arp','choir']) {
     await page.locator('#arrangement').selectOption(option);
     await page.locator('#modularPlay').click();
     await expect(peer.locator('#arrangement')).toBeDisabled();
     await expect(peer.locator('#arrangement')).toHaveValue(option);
     const solo=peer.getByRole('button',{name:'Solo Arpeggio',exact:true});
-    if (['arpeggio','organ-arp','cathedral'].includes(option)) {
+    const syllables=peer.getByRole('button',{name:'Solo Vocoder',exact:true});
+    if (option==='vocoder') {
+      await syllables.click();
+      await expect(page.getByRole('button',{name:'Solo Vocoder',exact:true})).toHaveAttribute('aria-pressed','true');
+      await page.getByRole('button',{name:'Mute Vocoder',exact:true}).click();
+      await expect(peer.getByRole('button',{name:'Mute Vocoder',exact:true})).toHaveAttribute('aria-pressed','true');
+    } else await expect(syllables).toHaveCount(0);
+    if (['arpeggio','organ-arp','cathedral','vocoder'].includes(option)) {
       await solo.click();
       await expect(page.getByRole('button',{name:'Solo Arpeggio',exact:true})).toHaveAttribute('aria-pressed','true');
       await page.getByRole('button',{name:'Mute Arpeggio',exact:true}).click();

@@ -1610,11 +1610,92 @@
     }
   }
 
+  // A small channel vocoder. The modulator is a synthesized vowel, the
+  // carrier a three-note buzz. Render one clipped syllable at a time so
+  // the live scheduler and offline renderer use identical sample data.
+  function vocoderBuffer(ctx,note) {
+    const rate=24000, frames=Math.ceil(rate*note.duration);
+    const buffer=ctx.createBuffer(2,frames,rate);
+    const left=buffer.getChannelData(0), right=buffer.getChannelData(1);
+    const random=mulberry32(note.noiseSeed ^ 0x564F434F);
+    const mod=new Float32Array(frames), l=new Float32Array(frames), r=new Float32Array(frames);
+    const open=note.syllable==='ah';
+    const pitch=108+random()*14, color=.97+.06*random();
+    const formants=open ? [820,1380,2730,3520] : [410,790,2410,3260];
+    const widths=[81,108,171,202], levels=[1,.95,.38,.2];
+    // Pitched glottal harmonics plus a soft aspirated onset. Only their
+    // band envelopes are heard. The vowel pitch never reaches the mix.
+    for (let h=1;h*pitch<4800;h++) {
+      let gain=.039;
+      for (let j=0;j<formants.length;j++) gain+=levels[j]/(1+((h*pitch-color*formants[j])/widths[j])**2);
+      // Formant transition from a closed mouth to the open vowel.
+      const start=.42/(1+((h*pitch-305)/75)**2)+1.05/(1+((h*pitch-1810)/140)**2);
+      const step=2*Math.PI*h*pitch/rate, phase=random()*.35;
+      for (let k=0;k<frames;k++) {
+        const mix=clamp01((k/rate-.007)/.024);
+        mod[k]+=Math.sin(phase+k*step)*(start+mix*(gain-start));
+      }
+    }
+    for (let k=0;k<frames;k++) {
+      const t=k/rate;
+      mod[k]=mod[k]*clamp01(t/.009)+.6*(random()-.5)*Math.exp(-t/.008);
+    }
+    for (let i=0;i<note.pitches.length;i++) {
+      const f=note.pitches[i], pan=note.pan+.27*(i-1), phase=random()*2*Math.PI;
+      const a=Math.sqrt(1-pan), b=Math.sqrt(1+pan);
+      const onset=Math.floor(rate*random()*.009);
+      for (let h=1;h*f<4750;h++) {
+        const step=2*Math.PI*h*f/rate, level=h**(-1.04);
+        const formant=(center,width)=>1/(1+((h*f-center)/width)**2);
+        const start=.18+2*formant(345,95)+.77*formant(1480,180);
+        const end=.28+2.5*formant(formants[0],116)+1.9*formant(formants[1],146)+.5*formant(formants[2],210);
+        for (let k=onset;k<frames;k++) {
+          const morph=clamp01((k-onset)/(rate*.038));
+          const x=level*Math.sin(h*phase+step*k)*(start+morph*(end-start));
+          l[k]+=x*a; r[k]+=x*b;
+        }
+      }
+    }
+    // A breath at the front of each vowel excites the same bands.
+    for (let k=0;k<frames;k++) {
+      const air=(random()-.5)*1.35*Math.exp(-k/(rate*.012));
+      l[k]+=air; r[k]+=air;
+    }
+    // Matched constant-Q bandpasses. Rectify and smooth the modulator in
+    // each band before applying it to both sides of the chord.
+    const attack=1-Math.exp(-1/(rate*.002)), release=1-Math.exp(-1/(rate*.011));
+    for (let band=0;band<16;band++) {
+      const w=2*Math.PI*170*2**(band/3)/rate, alpha=Math.sin(w)/(2*4.3);
+      const a=2*Math.cos(w)/(1+alpha), b=(alpha-1)/(1+alpha), c=alpha/(1+alpha);
+      let m1=0,m2=0,l1=0,l2=0,r1=0,r2=0,env=0;
+      for (let k=0;k<frames;k++) {
+        const m=c*(mod[k]-(k<2?0:mod[k-2]))+a*m1+b*m2;
+        const u=c*(l[k]-(k<2?0:l[k-2]))+a*l1+b*l2;
+        const v=c*(r[k]-(k<2?0:r[k-2]))+a*r1+b*r2;
+        m2=m1; m1=m; l2=l1; l1=u; r2=r1; r1=v;
+        const delta=Math.abs(m)-env;
+        env+=delta*(delta>0?attack:release);
+        left[k]+=u*env; right[k]+=v*env;
+      }
+    }
+    let energy=0;
+    for (let k=0;k<frames;k++) {
+      const gate=clamp01(k/(rate*.013))*clamp01((frames-1-k)/(rate*.042))*(1-.36*k/frames);
+      // Let the fundamental of each singer stay present through the consonant.
+      left[k]=(left[k]+.085*l[k])*gate; right[k]=(right[k]+.085*r[k])*gate;
+      energy+=left[k]**2+right[k]**2;
+    }
+    const gain=note.volume*.29/Math.sqrt(Math.max(1e-9,energy/(2*frames)));
+    for (let k=0;k<frames;k++) { left[k]*=gain;right[k]*=gain; }
+    return buffer;
+  }
+
   function scheduleVowel(ctx,destination,wetSend,note,time) {
     const source=trackNode(ctx,ctx.createBufferSource());
-    source.buffer=vowelBuffer(ctx,note);
+    const staccato=note.kind==='vocoder';
+    source.buffer=staccato ? vocoderBuffer(ctx,note) : vowelBuffer(ctx,note);
     const send=trackNode(ctx,ctx.createGain());
-    send.gain.value=.58;
+    send.gain.value=staccato ? .12 : .58;
     source.connect(destination);
     source.connect(send);
     send.connect(wetSend);
@@ -2104,7 +2185,7 @@
         scheduleNote(ctx, master, wetSend, note.freq, time, note.duration, note.volume, 0, 0, note);
       } else if (note.kind === "arpeggio") {
         scheduleArpeggio(ctx,master,wetSend,note,time);
-      } else if (note.kind === "vowel") {
+      } else if (note.kind === "vowel" || note.kind === "vocoder") {
         scheduleVowel(ctx,master,wetSend,note,time);
       } else if (note.kind === "organ") {
         if (note.vowel) {
@@ -2539,10 +2620,11 @@
       const snarePickup = version >= 54 && event.snarePickup === true;
       const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
       const fixedRoom = version >= 59;
-      const spectralSawVoice = version===71;
+      const vocoder = version===72;
+      const spectralSawVoice = version===71 || vocoder;
       const cathedral = version===70 || spectralSawVoice;
       const singing = version===67 || version===68 || version===69 || cathedral;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70,71].includes(version);
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70,71,72].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2566,7 +2648,7 @@
             envelope:{shape:'organ-layer',attack,hold:note.duration-attack-decay,decay},
             production:{organProfile:0,roomSend:.29,panStart:note.pan,panEnd:note.pan}};
         }
-        if (singing && note.kind==='vowel') return {...note,time,noiseSeed:event.seed};
+        if ((singing && note.kind==='vowel') || (vocoder && note.kind==='vocoder')) return {...note,time,noiseSeed:event.seed};
         if(version>=40||reference)note={...note,motion:event.spectralMotion};
         if(version>=39&&(note.kind==='voice-damp'||note.dub))return {...note,time};
         if (note.kind === "kick" || note.kind === "hat" || note.kind === "snare" || note.kind === "ride" || (note.kind === "kit-stop" || note.kind === "kit-level")) return {...note,time,hatShade,hatResidue,noiseSeed:event.seed,deepKick,forwardKick,foregroundKit,mutedKick,quietHats,snarePickup,kitDub:version>=39,kitPolish:version>=34,kitGroove:version>=32,kit808:version>=30,kitDelay:version>=28,kitBeat:60/(note.bpm??window.OpenModular.STEADY_KIT_BPM??90)};
