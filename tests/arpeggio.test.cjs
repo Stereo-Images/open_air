@@ -5,7 +5,8 @@ const vm = require('node:vm');
 const core = require('../modular-core');
 
 function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2,start=0}={}) {
-  const Planner = arrangement==='cathedral' ? core.CathedralStudyEnsemble :
+  const Planner = arrangement==='arch' ? core.ArchStudyEnsemble :
+    arrangement==='cathedral' ? core.CathedralStudyEnsemble :
     arrangement==='choir' ? core.OpenHatStudyEnsemble : core.ArpeggioStudyEnsemble;
   const e = new Planner({seed,tone,arrangement,now:start});
   for (let i=0;i<players;i++) e.join('w'+i,{length,seed:81+136*i,now:start});
@@ -72,7 +73,25 @@ for (const length of ['short','long']) {
     assert.ok(arps.some(e=>e.notes[0].cutoff>1600));
     assert.ok(arps.every(e=>!e.notes[0].organ));
   });
-  for (const arrangement of ['arpeggio','cathedral'])
+  test(length+' arch preserves the ensemble, the renderer and the earlier recipe',()=>{
+    const {score,recipe,arps,e}=run(length,'arch'), prior=run(length,'cathedral');
+    assert.equal(recipe.planner,'arch-study');
+    assert.equal(recipe.arrangement,'cathedral');
+    assert.equal(score.version,70);
+    assert.deepEqual(backing(score),backing(prior.score));
+    assert.deepEqual(offline(recipe),score);
+    assert.deepEqual(offline({...recipe,planner:'cathedral-study'}),prior.score);
+    assert.deepEqual(run(length,'arch',{step:.1}).score,score);
+    assert.equal(arps.length,e.studyLine.flatMap(r=>r.arpeggio||[]).length);
+    assert.ok(arps.length<prior.arps.length);
+    const offset=e.events[0].at-e.origin+e.studyLine[0].at;
+    assert.ok(arps.some(a=>{
+      const time=a.time+offset, row=e.studyLine.findLast(r=>r.at<=time+1e-6);
+      const next=e.studyLine.find(r=>r.at>time+1e-6 && r.chord.name!==row.chord.name);
+      return next && time+a.notes[0].duration>next.at+.05;
+    }));
+  });
+  for (const arrangement of ['arpeggio','cathedral','arch'])
   test(length+' '+arrangement+' follows the generated chords, leaving the voice and tempo transition clear',()=>{
     for(const [seed,tone,players,drums] of [[42,121,4,true],[0,110,1,false],[6,200,8,true],[17,142,3,false]]) {
       const {score,e,arps}=run(length,arrangement,{seed,tone,players,drums,step:.4,start:72});
@@ -86,7 +105,7 @@ for (const length of ['short','long']) {
         const semi=12*Math.log2(n.freq/tone);
         assert.ok(Math.abs(semi-Math.round(semi))<1e-6);
         assert.ok(row.chord.tones.includes((Math.round(semi)+12)%12));
-        if (arrangement==='cathedral') {
+        if (arrangement!=='arpeggio') {
           const next=e.studyLine.find(r=>r.at>time+1e-6 && r.chord.name!==row.chord.name);
           if (next && time+n.duration>next.at+.05) {
             assert.ok(n.legato);
@@ -102,6 +121,43 @@ for (const length of ['short','long']) {
     }
   });
 }
+test('the arch takes its pitches from the ensemble and recalls the opening figure',()=>{
+  for(const length of ['short','long']) {
+    const {score,arps}=run(length,'arch');
+    const groups=[];
+    for(const event of arps) {
+      if(!groups.length || event.time-groups.at(-1).at(-1).time>4) groups.push([]);
+      groups.at(-1).push(event);
+    }
+    const freq=e=>e.notes[0].freq;
+    const bells=score.events.filter(e=>e.notes[0].kind==='bell');
+    const voice=score.events.find(e=>e.notes[0].kind==='vowel');
+    const before=group=>bells.findLast(b=>b.time<group[0].time);
+    const after=group=>bells.find(b=>b.time>group.at(-1).time);
+    assert.equal(freq(groups.findLast(g=>g.at(-1).time<voice.time).at(-1)),freq(voice));
+    if(length==='short') {
+      assert.equal(groups.length,2);
+      assert.equal(freq(groups[0][0]),freq(before(groups[0]))*2);
+      assert.equal(freq(groups[0].at(-1)),freq(after(groups[0])));
+      assert.equal(freq(groups[1][0]),freq(before(groups[1])));
+    } else {
+      assert.equal(groups.length,5);
+      const [hint,call,answer,memory,returning]=groups;
+      const figure=hint.slice(1,5).map(freq);
+      assert.equal(freq(hint[0]),freq(before(hint)));
+      assert.deepEqual(call.slice(0,4).map(freq),figure);
+      assert.equal(freq(answer[0]),freq(before(answer)));
+      assert.deepEqual(memory.map(freq),figure.slice(0,2));
+      assert.deepEqual(returning.slice(2,6).map(freq),figure);
+      assert.equal(freq(returning.at(-1))*2,freq(after(returning)));
+      for (const group of [call,answer,returning]) {
+        const end=group.at(-1);
+        assert.ok(end.notes[0].legato);
+        assert.ok(end.time-group.at(-2).time>1);
+      }
+    }
+  }
+});
 test('cathedral scores bound the new pitches, envelopes and sixteenth pickups',()=>{
   const {score,arps}=run('short','cathedral'),event=arps[0],note=event.notes[0];
   for (const edit of [{organ:true},{duration:.09},{cutoff:2251},{freq:572},{volume:.03}]) {

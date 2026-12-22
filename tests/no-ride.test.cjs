@@ -64,7 +64,7 @@ test('ordinary Play generates Luminous through the shared worker with '+(arrange
  const clients=Array.from({length:4},()=>connect('melodic'));clients.push(connect('drummer'));
  const host=clients[0];host.send({type:'play',tone:121,seed:42,arrangement});
  host.send({type:'performance',request:1});const recipe=host.messages.find(m=>m.type==='recipe').recipe;
- assert.equal(recipe.planner,cathedral?'cathedral-study':arrangement?'arpeggio-study':'open-hat-study');assert.equal(draws.length,0);
+ assert.equal(recipe.planner,cathedral?'arch-study':arrangement?'arpeggio-study':'open-hat-study');assert.equal(draws.length,0);
  for(let i=0;i<4600;i++){now=i/5;host.send({type:'ping'});tick();}
  host.send({type:'score',request:2});const score=host.messages.findLast(m=>m.type==='score').score;
  assert.ok(!host.messages.some(m=>m.type==='error'));
@@ -72,6 +72,6 @@ test('ordinary Play generates Luminous through the shared worker with '+(arrange
  const names=new Map([...recipe.players.map((p,i)=>[p.id,'w'+i]),[recipe.drummer.id,'d']]);
  const normalized=core.validateScore({...score,events:score.events.map(e=>({...e,performer:names.get(e.performer)??e.performer}))});
  assert.equal(normalized.version,cathedral?70:arrangement?69:68);
- const Planner=cathedral?core.CathedralStudyEnsemble:arrangement?core.ArpeggioStudyEnsemble:core.OpenHatStudyEnsemble;
+ const Planner=cathedral?core.ArchStudyEnsemble:arrangement?core.ArpeggioStudyEnsemble:core.OpenHatStudyEnsemble;
  assert.deepEqual(normalized,run(make(42,"long",4,121,Planner,true,arrangement)));
 });

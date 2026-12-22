@@ -4505,9 +4505,65 @@
     snapshot(now) { return {...super.snapshot(now),version:68}; }
   }
 
+  // In the arch, phrase boundaries depend on the sounding line. A bell
+  // may anticipate its chord, or arrive half a beat behind the organ.
+  function archCues(rows) {
+    return rows.filter(r=>!r.rest && r.underVoice===undefined && r.section>0)
+      .map(r=>({at:r.at+(r.shift||0), pitch:r.target??r.original, voice:!!r.voice}));
+  }
+
+  function archFrame(rows,cues,start,stop,beat,part,motif) {
+    const bar=4*beat;
+    const chordAt=at=>rows.findLast(r=>r.at<=at+1e-6)?.chord;
+    const fits=(c,at)=>chordAt(at)?.tones.includes(pc(c.pitch));
+    // A brief echo of the first interval divides the long rest. Pick an
+    // actual bell in its middle third, keeping silence on both sides.
+    if (part==='memory') {
+      const mid=(start+stop)/2;
+      const distance=c=>Math.abs(c.at-mid) + (motif[0]!==undefined && pc(c.pitch)===pc(motif[0]) ? 0 : 2*bar);
+      const bell=cues.filter(c=>!c.voice && Math.abs(c.at-mid)<(stop-start)/6 &&
+        fits(c,c.at+beat)).sort((a,b)=>distance(a)-distance(b))[0];
+      if (!bell) return;
+      start=bell.at+beat;
+      stop=start+bar;
+    }
+    const pickup=part==='hint' ? start-2*beat : start;
+    let from=cues.findLast(c=>!c.voice && c.at<=pickup-beat/2 &&
+      c.at>=pickup-3.5*bar && fits(c,pickup));
+    // If the previous bell is too distant, wait for a fresh one.
+    if (!from && part!=='hint') {
+      from=cues.find(c=>!c.voice && c.at>start-beat/2 && c.at<=start+bar &&
+        c.at+beat+2*bar<=stop && fits(c,c.at+beat));
+      if (from) start=from.at+beat;
+    }
+    const bars=Math.max(1,Math.round((stop-start)/bar));
+    const final=start+(bars-1)*bar;
+    const arrivals=cues.filter(c=>c.at>=final+beat*.75 && c.at<=stop+3*bar && fits(c,final));
+    const to=arrivals.find(c=>c.voice) || arrivals[0];
+    return {part,start,stop,bars,from:from?.pitch,to:to?.pitch,motif};
+  }
+
+  // Each tuple gives a sixteenth, a register and (optionally) the pitch
+  // class to borrow. Thin by taking notes out of the figure, so the last
+  // ringing note can pass into the next bell or the solo vowel.
+  function archPattern(frame,bar,pattern,hint) {
+    const {part,bars,from,to,motif}=frame, left=bars-bar;
+    const statement=hint.map(([tick,voice],i)=>[tick,voice,motif[i]]);
+    if (bar<0) return from===undefined ? [] : [[8,3,from]];
+    if (part==='memory') return [[0,3,from],[4,0,motif[1]]];
+    if (bar===0 && part==='hint') return hint;
+    if (bar===0 && part==='return') return [[0,0,from],[7,1,motif[2]]];
+    if (bar===0) return [[0,3,from??motif[0]],...statement.slice(1)];
+    if (left===1) return [[0,3,to]];
+    if (left===2) return [[0,3],[4,part==='return' ? 1 : 0]];
+    if (left===3 && bars>=6) return hint;
+    if (part==='return' && bar===1) return statement;
+    return pattern;
+  }
+
   // A ringing upper accent and a low, clipped answer share one saw.
   // Establish the space between accents before filling in the runs.
-  function cathedralPhrase(study, start, stop, gain, {reverse, sparse, beat}, rng) {
+  function cathedralPhrase(study, start, stop, gain, {reverse, sparse, beat, frame}, rng) {
     const rows=study.studyLine, tone=study.tone;
     const pitchToHz=n=>tone * 2**(n/12);
     const semi=hz=>12*Math.log2(hz/tone);
@@ -4521,8 +4577,9 @@
     const longPhrase=stop-start>=32*beat;
     const turn=rng()<.5 ? 1 : 3;
     let top=semi(reverse?384:474), last, pedal, harmony, held=-Infinity, highPitch;
-    for(let bar=0;start+bar*4*beat<stop;bar++) {
-      if (bar) {
+    const firstBar=frame?.part==='hint' ? -1 : 0;
+    for(let bar=firstBar;frame ? bar<frame.bars : start+bar*4*beat<stop;bar++) {
+      if (bar>0) {
         const motion=opening[bar%opening.length]-opening[(bar-1)%opening.length];
         top=clamp(top+clamp(motion,-4,4),semi(345),semi(537));
       }
@@ -4532,7 +4589,8 @@
       // Leave the second half of every eighth bar open to the room.
       const breathe=bar%8===7;
       const pattern=(!quiet && bar%4===turn && !breathe) ? [...shape,[15,2]] : shape;
-      for (const [tick,voice] of pattern) {
+      const strokes=frame ? archPattern(frame,bar,pattern,hint) : pattern;
+      for (const [tick,voice,borrow] of strokes) {
         if (breathe && tick>=8) break;
         // Only the sixteenth pickups lean back. Eighth notes stay with the hats.
         const at=start+(4*bar+tick/4+(tick%2 ? .018 : 0))*beat;
@@ -4542,10 +4600,15 @@
         const chord=row.chord;
         const high=voice===3, pickup=tick%2===1;
         const next=rows.find(r=>r.at>at+1e-6 && r.chord.name!==chord.name);
-        const lengthInBeats=high ? (quiet ? 1.4 : 1.12) : pickup ? .32 : voice===0 ? .49 : .40;
+        const ending=frame && bar===frame.bars-1 && frame.part!=='memory';
+        const lengthInBeats=ending ? 2 : high ? (quiet ? 1.4 : 1.12) : pickup ? .32 : voice===0 ? .49 : .40;
         let length=lengthInBeats*beat;
         let notes=pitches.filter(n=>chord.tones.includes(pc(n)));
         // Keep a common tone sounding across a change or release before it.
+        if (frame && high && next && next.at-at<=2.05*beat &&
+            notes.some(n=>next.chord.tones.includes(pc(n)))) {
+          length=Math.min(1.24,Math.max(length,next.at-at+.35*beat));
+        }
         if (next && at+length>next.at) {
           const common=notes.filter(n=>next.chord.tones.includes(pc(n)));
           if (high && common.length) notes=common;
@@ -4554,7 +4617,15 @@
         length=Math.min(length,stop-at+.07);
         if (length<.105) continue;
         const lead=row.rest ? undefined : row.target??row.original;
-        const target=[semi(183),semi(240),semi(313),top][voice];
+        let target=[semi(183),semi(240),semi(313),top][voice];
+        if (borrow!==undefined) {
+          const matches=notes.filter(n=>pc(n)===pc(borrow));
+          if (matches.length) {
+            notes=matches;
+            if (ending) target=frame.part==='return' ? semi(183) : borrow;
+            else if (bar<0 || frame.part==='answer' && bar===0 && tick===0) target=borrow;
+          }
+        }
         // Prefer a steady middle voice. Leave space around the current
         // bell pitch and below any upper note that is still sounding.
         const cost=n=>Math.abs(n-target) + (n===last ? 11 : 0) +
@@ -4563,12 +4634,17 @@
           (voice===1 && n===pedal && harmony===chord.name ? 4 : 0) -
           (voice===2 && pc(n)===chord.color ? 1.5 : 0);
         const pitch=notes.reduce((a,b)=>cost(a)<=cost(b)?a:b);
-        if (pitch===last || (at<held && !high && Math.abs(pitch-highPitch)<2)) continue;
+        if ((pitch===last && !ending) || (at<held && !high && Math.abs(pitch-highPitch)<2)) continue;
+        // Short has no hint. In Long a rest or a chord change may have
+        // left a gap in it. Learn missing pitches from the first full call.
+        if (frame && bar===0 && (frame.part==='hint' || frame.part==='call'))
+          frame.motif[hint.findIndex(([t])=>t===tick)]??=pitch;
         if (voice===1) {pedal=pitch;harmony=chord.name;}
         if (high) {highPitch=pitch;held=at+length;}
         last=pitch;
-        const arc=Math.sin(Math.PI*(at-start)/(stop-start));
-        const weight=[1.07,.94,.86,.84][voice]*(pickup ? .78 : 1);
+        const arc=Math.sin(Math.PI*Math.max(0,at-start)/(stop-start));
+        const shade=bar<0 ? .78 : ending ? .83 : 1;
+        const weight=[1.07,.94,.86,.84][voice]*(pickup ? .78 : 1)*shade;
         const note={kind:'arpeggio',freq:pitchToHz(pitch),duration:length,legato:high,
           volume:.025*weight*gain*(.79+.21*arc)*(.92+.08*rng()),
           cutoff:clamp(2.35*pitchToHz(pitch)+730+arc*285,1200,2250),
@@ -4591,6 +4667,8 @@
     const entry = singer ? singer.at + (singer.shift || 0) : space.at;
     const release = entry + (singer?.voice.duration || 0);
     const rng = random(study.seed ^ 0x41525053);
+    const cues=study instanceof ArchStudyEnsemble ? archCues(rows) : null;
+    const statement=[];
     const opening = study.phrase.map(r => r.lead);
     const freq = n => study.tone * 2**(n/12);
     const pitches = Array.from({length:37},(_,i)=>i-6).filter(n=>freq(n)>=165 && freq(n)<=570);
@@ -4599,10 +4677,13 @@
     const patterns = [
       ' mh lm h ml mh m', 'hl m hml h lmh  ', ' mhl mh  lm h ml'
     ];
-    function phrase(start, stop, gain, { reverse=false, sparse=false, beat=groove.beat } = {}) {
+    function phrase(start, stop, gain, { reverse=false, sparse=false, beat=groove.beat, part } = {}) {
       if (stop-start < 4*beat) return;
-      if (study.arrangement==='cathedral')
-        return cathedralPhrase(study,start,stop,gain,{reverse,sparse,beat},rng);
+      if (study.arrangement==='cathedral') {
+        const frame=cues && archFrame(rows,cues,start,stop,beat,part,statement);
+        if (cues && !frame) return;
+        return cathedralPhrase(study,frame?.start??start,frame?.stop??stop,gain,{reverse,sparse,beat,frame},rng);
+      }
       const motif = reverse ? opening.slice().reverse() : opening;
       let top = 12*Math.log2((reverse ? 360 : 462)/study.tone);
       let cursor = 0, last = null, held = -Infinity, heldPitch = null;
@@ -4656,19 +4737,23 @@
       // Answer the slowdown, leave the short hat fill exposed, then lead
       // into the voice. Both entries follow the local beat, even without drums.
       const first=groove.at+21*bar;
-      phrase(first,Math.min(first+4*bar,space.at-5*bar),.86);
-      phrase(space.at-1.5*bar,Math.min(entry-2*beat,space.at+3*bar),.95,{reverse:true});
+      phrase(first,Math.min(first+4*bar,space.at-5*bar),.86,{part:'call'});
+      phrase(space.at-1.5*bar,Math.min(entry-2*beat,space.at+3*bar),.95,{reverse:true,part:'answer'});
     } else {
       const question=rows.find(r=>r.section===1 && r.cue==='question' && r.rest);
-      if (question) phrase(question.at,question.at+8*question.beat,.65,{sparse:true,beat:question.beat});
+      if (question) phrase(question.at,question.at+8*question.beat,.65,{sparse:true,beat:question.beat,part:'hint'});
       // Sixteen bars of established drums, sixteen of transition, then
       // four full bars with the new hats before the line comes forward.
       const first=groove.at+36*bar;
-      phrase(first,Math.min(first+14*bar,entry-2*bar),1);
+      phrase(first,Math.min(first+14*bar,entry-2*bar),1,{part:'call'});
       const answer=groove.at+Math.ceil((release+2*beat-groove.at)/bar)*bar;
-      phrase(answer,Math.min(answer+12*bar,space.at-10*bar),.96,{reverse:true});
+      const answerEnd=Math.min(answer+12*bar,space.at-10*bar);
+      phrase(answer,answerEnd,.96,{reverse:true,part:'answer'});
       const last=groove.at+Math.floor((space.at-groove.at)/bar-14)*bar;
-      phrase(Math.max(last,answer+14*bar),space.at-8*bar,.72,{sparse:true});
+      const reprise=Math.max(last,answer+14*bar);
+      if (cues && reprise-answerEnd>=8*bar)
+        phrase(answerEnd,reprise,.64,{sparse:true,part:'memory'});
+      phrase(reprise,space.at-8*bar,.72,{sparse:true,part:'return'});
     }
   }
 
@@ -4721,6 +4806,12 @@
     }
     exportRecipe() { return {...super.exportRecipe(),planner:'cathedral-study'}; }
     snapshot(now) { return {...super.snapshot(now),version:70}; }
+  }
+
+  // The renderer is still format 70. Keep the original planner available
+  // so a saved cathedral-study recipe produces its original performance.
+  class ArchStudyEnsemble extends CathedralStudyEnsemble {
+    exportRecipe() { return {...super.exportRecipe(),planner:'arch-study'}; }
   }
 
   class GranularLeadOrganEnsemble extends ScaleLeadOrganEnsemble {
@@ -5076,7 +5167,7 @@
       ...(input.version>=39?{masterBpm:input.masterBpm}:{}),events };
   }
   const api = { VERSION, BELL_PROFILES, MAX_MEMBERS, MAX_UPPER_VOICES, MAX_BELL_ATTACKS, BELL_FLOOR, BELL_CEILING, BASS_FLOOR, BASS_CEILING, bassFloor, validTone, SCORE_SECONDS, MIN_BPM, MAX_BPM, MAX_ATTACKS, MAX_EVENTS, TAIL, roomSeconds, roomProfile, CHORDS, BASS_FAMILIES, ALIGNMENT_WINDOW, ALIGNMENT_RELEASE, ALIGNMENT_COOLDOWN, ENVELOPE_CONTRAST_WINDOW, clock, random, bellEnvelope,
-    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, OpenHatStudyEnsemble, ArpeggioStudyEnsemble, CathedralStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
+    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, OpenHatStudyEnsemble, ArpeggioStudyEnsemble, CathedralStudyEnsemble, ArchStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OpenModular = api;
 })(globalThis);

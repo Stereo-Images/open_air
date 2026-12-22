@@ -15,7 +15,7 @@ This branch adds an **Arrangement** menu to the desktop player. Run this branch 
 | Original | The original bell line over the shared groove | 68 |
 | Melody | The bell leaves a phrase unfinished and supplies the missing note later | 68 |
 | Melody + choir | A sustained voice takes the same note and opens from “oh” to “ah” as the harmony moves beneath it | 68 |
-| **Melody + choir + cathedral saw** | A bright two-bar figure leaves a long chord hanging in the room | 70 |
+| **Melody + choir + cathedral saw** | The saw takes a pitch from the bell, opens into a run and gives a note back | 70 |
 | Melody + choir + soft saw | The earlier line with a softer attack | 69 |
 | Melody + choir + organ arpeggio | The same earlier line with the organ registration | 69 |
 
@@ -31,15 +31,17 @@ All arrangements use the same second-half hi-hat pattern when a drummer joins. T
 
 **Melody + choir + cathedral saw** is the default on this branch. In either length, use **Solo** or **Mute** on the **Arpeggio** row to hear how the line fits the same performance. The arpeggio has its own random stream. The bell, organs, bass, voice and kit keep their original parts.
 
-An upper accent rings out, then a few low notes answer. The first two bars of the main Long passage leave room between the accents. A two-bar pattern of short runs then settles in. Eighth notes sit with the hats, sixteenth-note pickups fall slightly late, and the second half of every eighth bar opens up for the reverb. The upper line follows the contour of the opening bells and traces it backwards after the voice. The planner chooses notes from the current chord and lets a shared upper note ring over a change.
+The saw listens for a recent bell note that fits the current chord. It can echo that pitch in another octave or wait for the next bell. A high accent and three lower notes introduce the rhythm. The upper line follows the opening bells and traces their contour backwards after the voice. Eighth notes sit with the hats and sixteenth-note pickups fall slightly late. A note shared by two chords can ring across the change.
+
+The runs thin to four attacks, then two, then one when the phrase is long enough. The last note anticipates a nearby bell or the sung vowel when their pitch fits the harmony. The original cathedral saw sound and its reverb carry through the rests. New performances use the `arch-study` recipe. Earlier `cathedral-study` recipes still generate the earlier phrasing. Both use score format 70.
 
 One sawtooth stays at the written pitch. It reaches full level in 4 ms on the short notes and 6 ms on the longer upper notes. Two low-pass filters soften the edge, and a high shelf adds 2.3 dB above 1.85 kHz. The short replies get an extra 3.8 dB on the dry path so their rhythm comes through.
 
 A 215 Hz high-pass keeps bass out of the reverb send. The send has 35 ms of extra pre-delay and feeds the existing 25-second room. Two quiet reflections arrive on opposite sides at 55 and 87 ms. These changes apply only to the cathedral saw.
 
-In Long a brief phrase can fill an early bell rest. The main line waits through the sixteen-bar change and four bars of the new groove. It leaves room for the sung entrance, then returns. Short fits two smaller phrases around the open hats. Both lengths keep the free opening and coda clear. This part also works without drums.
+In Long a brief phrase can answer an early bell. The main line waits through the sixteen-bar change and four bars of the new groove. It leaves room for the sung entrance, then returns. During the long rest after the reply, a nearby bell can prompt a two-note reminder. The last passage puts the opening figure back together. Short fits two smaller phrases around the open hats. Both lengths keep the free opening and coda clear. This part also works without drums.
 
-For Luminous seed 42 at 121 Hz with four players (81, 217, 353, 489) and drummer 91, listen at **6:31–7:05** in Long. The saw stops near 7:00 and the room carries the last chord into the vocal entrance. In Short it enters at **1:07** and **1:26**. Other seeds follow their own opening contours, harmony and timing.
+For Luminous seed 42 at 121 Hz with four players (81, 217, 353, 489) and drummer 91, listen to the four notes at **2:05** and **6:31** in Long. The saw settles on 242 Hz at **6:58**. The voice takes that pitch at **7:05**. Two notes at **8:05** hint at the full figure that returns at **8:28**. In Short the saw enters at **1:10** and **1:26**. Other seeds follow their own opening contours, harmony and timing.
 
 ## The ensemble
 
