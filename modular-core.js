@@ -3,7 +3,7 @@
  * This has its own score version and does not change solo engines 1 or 3. */
 (function(root) {
   "use strict";
-  const VERSION = 72;
+  const VERSION = 71;
   const BELL_PROFILES = Object.freeze([
     { ratio: 2.00, index: 0.85, cutoff: 4.8, spread: 1.2, balance: 0.72 },
     { ratio: 2.73, index: 1.15, cutoff: 4.2, spread: 2.4, balance: 0.62 },
@@ -4679,7 +4679,7 @@
     ];
     function phrase(start, stop, gain, { reverse=false, sparse=false, beat=groove.beat, part } = {}) {
       if (stop-start < 4*beat) return;
-      if (study instanceof CathedralStudyEnsemble) {
+      if (study.arrangement==='cathedral') {
         const frame=cues && archFrame(rows,cues,start,stop,beat,part,statement);
         if (cues && !frame) return;
         return cathedralPhrase(study,frame?.start??start,frame?.stop??stop,gain,{reverse,sparse,beat,frame},rng);
@@ -4771,15 +4771,11 @@
       const events=super.makeBlock(at);
       const bell=events.find(e=>e.notes[0].kind==='bell');
       const row=bell && this.studyLine?.[bell.block];
-      if (!row || row.chord.name!==bell.harmony || row.section!==bell.formSection) return events;
-      // A longer chord can contain the end of a saw phrase and a later answer.
-      const attacks = row.vocoder && row.arpeggio
-        ? [...row.arpeggio,...row.vocoder].sort((a,b)=>a.offset-b.offset)
-        : row.arpeggio || row.vocoder || [];
-      for (const {offset,note,seed} of attacks) {
+      if (!row?.arpeggio || row.chord.name!==bell.harmony || row.section!==bell.formSection) return events;
+      for (const {offset,note,seed} of row.arpeggio) {
         if (offset>=this.span-1e-6) continue;
         this.arpPending.push({at:bell.at+offset,id:++this.arpSequence,seed,
-          performer:note.kind,notes:[this.arrangement==='organ-arp'?{...note,organ:true}:note]});
+          performer:'arpeggio',notes:[this.arrangement==='organ-arp'?{...note,organ:true}:note]});
       }
       return events;
     }
@@ -4787,7 +4783,6 @@
       const result=super.plan(now);
       if (!this.arpScored && this.phrase?.length && this.studyLine?.length) {
         arpeggioPhrases(this);
-        if (this instanceof VocoderStudyEnsemble) vocoderPhrases(this);
         this.arpScored=true;
       }
       const ready=this.arpPending.filter(e=>e.at>=now+.03 && e.at<=now+1.5);
@@ -4824,101 +4819,6 @@
   class SpectralStudyEnsemble extends ArchStudyEnsemble {
     exportRecipe() { return {...super.exportRecipe(),planner:'spectral-study'}; }
     snapshot(now) { return {...super.snapshot(now),version:71}; }
-  }
-
-  // A lower trio marks 3+3+2 eighths. The upper trio answers a step late,
-  // moves one eighth further away and comes back. The beat never moves.
-  function vocoderPhrases(study) {
-    const rows=study.studyLine, rng=random(study.seed ^ 0x564F5843);
-    const hz=n=>study.tone*2**(n/12);
-    const semis=Array.from({length:37},(_,i)=>i-6).filter(n=>hz(n)>=155 && hz(n)<=610);
-    const bells=rows.filter(r=>!r.rest).map(r=>r.at+(r.shift||0));
-    const saw=rows.flatMap(r=>(r.arpeggio||[]).map(a=>[r.at+a.offset,r.at+a.offset+a.note.duration]));
-    const lower=[0,3,6];
-    // Keep three distinct chord tones and move each singer as little as
-    // possible when the organ changes. The two registrations share notes.
-    function trio(row,upper,previous) {
-      const pool=semis.filter(n=>row.chord.tones.includes(pc(n)));
-      const targets=upper ? [252,345,474] : [190,270,373];
-      let result, best=Infinity;
-      for (const a of pool) for (const b of pool) for (const c of pool) {
-        if (b-a<3 || c-b<3 || c-a>16 || pc(a)===pc(b) || pc(a)===pc(c) || pc(b)===pc(c)) continue;
-        const notes=[a,b,c];
-        const cost=notes.reduce((s,n,i)=>s+Math.abs(12*Math.log2(hz(n)/targets[i]))+
-          (previous ? .55*Math.abs(n-previous[i]) : 0)-
-          (pc(n)===row.chord.color ? 1.5 : 0),0);
-        if (cost<best) { result=notes; best=cost; }
-      }
-      return result;
-    }
-    function figure(section,start,beat,shifts,gain) {
-      const last=[], placements=[];
-      for (let bar=0;bar<shifts.length;bar++) {
-        const shift=shifts[bar];
-        const echo=shift ? lower.map(t=>(t+shift)%8) : [];
-        for (let eighth=0;eighth<8;eighth++) {
-          const fixed=lower.includes(eighth), upper=!fixed && echo.includes(eighth);
-          if (!fixed && !upper) continue;
-          const at=start+(bar*4+eighth/2)*beat;
-          const r=rows.findLast(row=>row.at<=at+1e-6);
-          if (!r || r.section!==section || r.voice || r.underVoice!==undefined || r.hint || r.swell ||
-              r.at+r.span-at<.16 || bells.some(b=>at>b-.65*beat && at<b+1.25*beat-1e-6) ||
-              saw.some(([a,b])=>at>a-2*beat+1e-6 && at<b+beat-1e-6)) continue;
-          const i=+upper;
-          const notes=trio(r,upper,last[i]);
-          if (!notes) continue;
-          last[i]=notes;
-          const accent=eighth===0;
-          const note={kind:'vocoder',pitches:notes.map(hz),syllable:upper?'ah':'oh',
-            duration:beat*(upper ? .19 : accent ? .26 : .225),
-            volume:.026*gain*(upper ? .76 : accent ? 1 : .89)*(.94+.06*rng()),
-            pan:upper ? .20 : -.18};
-          placements.push({row:r,offset:Math.max(0,at-r.at),note,seed:Math.floor(rng()*4294967296)});
-        }
-      }
-      // A very busy variation may have room for only an isolated attack.
-      // Keep that space empty unless a rhythmic idea can be heard.
-      if (placements.length<3) return;
-      for (const {row,...hit} of placements) (row.vocoder??=[]).push(hit);
-    }
-    if (study.form.short) {
-      const groove=rows.find(r=>r.section===1);
-      if (groove) {
-        // Use the same half-way boundary as the open hats, even if no
-        // drummer joined. The sixteen-bar turn ends by bar twenty.
-        const beat=groove.beat;
-        const halfway=rows[0].at+study.studySeconds.short/2;
-        const hats=Math.ceil((halfway-groove.at)/beat-1e-7);
-        const start=groove.at+(hats-12)*beat;
-        if (hats>=92) figure(1,start,beat,[0,1,0],.86);
-      }
-      return;
-    }
-    // Prefer a rest in the bell line with few other attacks nearby. Long
-    // saves the full exchange for the drumless passage in section two.
-    function restingPlace(section,center,shifts,gain) {
-      const candidates=rows.filter(r=>r.section===section && r.progress>.18 && r.progress<.8 &&
-        !r.hint && !r.swell && !r.voice && r.underVoice===undefined && !r.arpeggio);
-      function cost(r) {
-        const end=r.at+4*r.beat*shifts.length;
-        const attacks=bells.filter(t=>t>=r.at && t<end).length;
-        return Math.abs(r.progress-center)*10+attacks*.55+(r.rest ? 0 : 3)-Math.min(12,r.span/r.beat)*.07;
-      }
-      const r=candidates.sort((a,b)=>cost(a)-cost(b))[0];
-      if (r) figure(section,r.at+(r.rest ? 1 : 1.5)*r.beat,r.beat,shifts,gain);
-    }
-    restingPlace(1,.43,[0,1],.82);
-    restingPlace(2,.47,[0,1,1,2,2,1,0],1);
-    restingPlace(4,.68,[1,0],.75);
-  }
-
-  class VocoderStudyEnsemble extends SpectralStudyEnsemble {
-    constructor(options) {
-      super(options);
-      this.arrangement='vocoder';
-    }
-    exportRecipe() { return {...super.exportRecipe(),planner:'vocoder-study'}; }
-    snapshot(now) { return {...super.snapshot(now),version:72}; }
   }
 
   class GranularLeadOrganEnsemble extends ScaleLeadOrganEnsemble {
@@ -4989,7 +4889,7 @@
     const fail = () => { throw Error("This is not a supported Open Modular score."); };
     const number = (n, min, max) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
     const seed = n => number(n, 0, 4294967295) && Number.isInteger(n);
-    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 67, 68, 69, 70, 71, 72].includes(input?.version)) {
+    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 67, 68, 69, 70, 71].includes(input?.version)) {
       const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version);
       if (input.version >= 51 && clean.events.some(event => event.notes.some(note => note.kind === 'ride'))) fail();
       return { ...clean, version: input.version, events: clean.events.map((event, index) => {
@@ -5034,7 +4934,6 @@
       input.version >= 18 ? 300 : input.version >= 4 ? MAX_ATTACKS : input.version === 3 ? 64 : 15;
     const scale = registerScale(input.version);
     let vowels = 0, colors = 0, arpCount = 0, lastArp = -Infinity;
-    let syllables=0, lastSyllable=-Infinity;
     let previous = -1, lastGranular = -Infinity, granularCount = 0;
     const attacks = [];
     const events = input.events.map((e, i) => {
@@ -5088,15 +4987,6 @@
           if(n.accentGain!==undefined&&(input.version<28||!number(n.accentGain,1,input.version>=33?3.5:3)))fail();
           if(n.bpm!==undefined&&(input.version<28||!number(n.bpm,60,180)))fail();
           return {kind:n.kind,duration:n.duration,velocity:n.velocity,open:n.open,choke:n.choke,pan:n.pan,cutoff:n.cutoff,windowGain:n.windowGain??1,...(n.accentGain!==undefined?{accentGain:n.accentGain}:{}),...(n.bpm!==undefined?{bpm:n.bpm}:{})};
-        }
-        if (arrangementVersion===72 && n?.kind==='vocoder') {
-          const p=n.pitches;
-          if (e.performer!=='vocoder' || e.notes.length!==1 || ++syllables>72 ||
-              e.time-lastSyllable<.18 || !number(n.duration,.06,.15) || !number(n.volume,0,.032) ||
-              !number(n.pan,-.4,.4) || !['oh','ah'].includes(n.syllable) ||
-              !Array.isArray(p) || p.length!==3 || ![0,1,2].every(i=>number(p[i],155,610) && (!i || p[i]>p[i-1]))) fail();
-          lastSyllable=e.time;
-          return {kind:'vocoder',pitches:p.slice(),syllable:n.syllable,duration:n.duration,volume:n.volume,pan:n.pan};
         }
         if (arpeggio && n?.kind === 'arpeggio') {
           if (e.performer!=='arpeggio' || e.notes.length!==1 || ++arpCount>400 ||
@@ -5284,7 +5174,7 @@
       ...(input.version>=39?{masterBpm:input.masterBpm}:{}),events };
   }
   const api = { VERSION, BELL_PROFILES, MAX_MEMBERS, MAX_UPPER_VOICES, MAX_BELL_ATTACKS, BELL_FLOOR, BELL_CEILING, BASS_FLOOR, BASS_CEILING, bassFloor, validTone, SCORE_SECONDS, MIN_BPM, MAX_BPM, MAX_ATTACKS, MAX_EVENTS, TAIL, roomSeconds, roomProfile, CHORDS, BASS_FAMILIES, ALIGNMENT_WINDOW, ALIGNMENT_RELEASE, ALIGNMENT_COOLDOWN, ENVELOPE_CONTRAST_WINDOW, clock, random, bellEnvelope,
-    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, OpenHatStudyEnsemble, ArpeggioStudyEnsemble, CathedralStudyEnsemble, ArchStudyEnsemble, SpectralStudyEnsemble, VocoderStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
+    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, OpenHatStudyEnsemble, ArpeggioStudyEnsemble, CathedralStudyEnsemble, ArchStudyEnsemble, SpectralStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OpenModular = api;
 })(globalThis);

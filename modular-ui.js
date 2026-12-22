@@ -6,7 +6,6 @@
     const audio = window.OpenModularAudio;
     const { clock, validateScore, validTone } = window.OpenModular;
     const arpeggios = {
-      "vocoder": { name: "Cathedral saw", version: 72 },
       "cathedral": { name: "Cathedral saw", version: 71 },
       "arpeggio": { name: "Soft saw", version: 69 },
       "organ-arp": { name: "Organ", version: 69 }
@@ -68,7 +67,7 @@
         const part = kind === "arpeggio" ? arpeggios[ensemble.arrangement]?.name :
           kind === "vowel" ? "Voice" : kind === "organ" ? "Organ" : kind === "bell" ? "Bell" : "";
         const drumStatus = ensemble.audioHost && !ensemble.members.find(m => m.id === key)?.playing ? "Waiting · " : "";
-        const detail = kind === "vocoder" ? "Three voices" : kind === "drums" ? drumStatus + "Level " + Math.round(level * 100) + "%" :
+        const detail = kind === "drums" ? drumStatus + "Level " + Math.round(level * 100) + "%" :
           frequency ? (part ? part + " · " : "") + frequency.toFixed(1) + " Hz" :
           ensemble.audioHost ? "Resting" : key === "bass" ? "Automatic" : "Ready";
         const suppressed = !audible && !mode;
@@ -146,7 +145,7 @@
     async function generatePerformance() {
       const recipe = await requestScore("performance");
       if (!recipe?.players?.length) throw Error("Start at least one player first.");
-      const planner = new Worker("modular-export-worker.js?v=modular-88");
+      const planner = new Worker("modular-export-worker.js?v=modular-87");
       try {
         return await new Promise((resolve, reject) => {
           planner.onmessage = ({ data }) => {
@@ -260,7 +259,7 @@
     function connect() {
       if (worker) { worker.port.postMessage({ type: "disconnect" }); worker.port.close(); }
       ready = false;
-      worker = new SharedWorker(new URL("modular-worker.js?v=modular-88", location.href), { name: `open-modular-88-${room}` });
+      worker = new SharedWorker(new URL("modular-worker.js?v=modular-87", location.href), { name: `open-modular-87-${room}` });
       worker.onerror = () => fail("Modular could not connect. Reload this page to try again.");
       worker.port.onmessageerror = () => fail("The ensemble connection failed. Reload to try again.");
       worker.port.onmessage = ({ data }) => {
