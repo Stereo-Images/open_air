@@ -1501,6 +1501,48 @@
     return buffer;
   }
 
+  function arpeggioAttack(note) {
+    return Math.min(note.legato ? .098 : .047,note.duration*.25);
+  }
+
+  // One fixed-pitch saw. Two gentle low-passes give the bow a softer
+  // attack, then let the overtone balance darken independently of gain.
+  function scheduleArpeggio(ctx, destination, wetSend, note, time) {
+    if (!note.volume) return;
+    const nodes=[], own=node=>{nodes.push(trackNode(ctx,node));return node;};
+    try {
+      const saw=own(ctx.createOscillator()), amp=own(ctx.createGain());
+      const shade=own(ctx.createBiquadFilter()), edge=own(ctx.createBiquadFilter());
+      const pan=own(ctx.createStereoPanner()), send=own(ctx.createGain());
+      const end=time+note.duration, peak=time+arpeggioAttack(note);
+      saw.type='sawtooth';
+      saw.frequency.value=note.freq;
+      shade.type=edge.type='lowpass';
+      shade.Q.value=-3;edge.Q.value=-3;
+      shade.frequency.setValueAtTime(note.cutoff*.72,time);
+      shade.frequency.linearRampToValueAtTime(note.cutoff,peak);
+      shade.frequency.exponentialRampToValueAtTime(note.cutoff*.53,end);
+      edge.frequency.value=note.cutoff*1.18;
+      amp.gain.setValueAtTime(0,time);
+      amp.gain.linearRampToValueAtTime(note.volume,peak);
+      amp.gain.exponentialRampToValueAtTime(note.volume*(note.legato ? .61 : .36)+1e-8,time+note.duration*.62);
+      amp.gain.linearRampToValueAtTime(0,end);
+      pan.pan.value=note.pan;
+      send.gain.value=.29;
+      saw.connect(shade);shade.connect(edge);edge.connect(amp);amp.connect(pan);
+      pan.connect(destination);pan.connect(send);send.connect(wetSend);
+      saw.start(time);saw.stop(end);
+      registerVoice(ctx,nodes,end);
+    } catch (error) {
+      for (const node of nodes) {
+        try {node.stop?.(time);} catch {}
+        try {node.disconnect();} catch {}
+        activeNodes.delete(node);
+      }
+      throw error;
+    }
+  }
+
   function scheduleVowel(ctx,destination,wetSend,note,time) {
     const source=trackNode(ctx,ctx.createBufferSource());
     source.buffer=vowelBuffer(ctx,note);
@@ -1993,6 +2035,8 @@
         scheduleKit(ctx, master, note, time);
       } else if (note.kind === "bell") {
         scheduleNote(ctx, master, wetSend, note.freq, time, note.duration, note.volume, 0, 0, note);
+      } else if (note.kind === "arpeggio") {
+        scheduleArpeggio(ctx,master,wetSend,note,time);
       } else if (note.kind === "vowel") {
         scheduleVowel(ctx,master,wetSend,note,time);
       } else if (note.kind === "organ") {
@@ -2424,8 +2468,8 @@
       const snarePickup = version >= 54 && event.snarePickup === true;
       const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
       const fixedRoom = version >= 59;
-      const singing = version===67 || version===68;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68].includes(version);
+      const singing = version===67 || version===68 || version===69;
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2437,6 +2481,17 @@
         0.12 + color() * 0.06, 0.04 + color() * 0.025, 0.025 + color() * 0.015];
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
       return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
+        if (note.kind==='arpeggio') {
+          if (!note.organ) return {...note,time};
+          // Share the existing organ registration and effects. Only shorten
+          // the key action so the line speaks within a half-beat.
+          const attack=arpeggioAttack(note);
+          const decay=note.duration*(note.legato ? .42 : .55);
+          // Match the two solo parts over the same 14-bar statement.
+          note={kind:'organ',freq:note.freq,duration:note.duration,volume:note.volume*10**(-2.2/20),
+            envelope:{shape:'organ-layer',attack,hold:note.duration-attack-decay,decay},
+            production:{organProfile:0,roomSend:.29,panStart:note.pan,panEnd:note.pan}};
+        }
         if (singing && note.kind==='vowel') return {...note,time,noiseSeed:event.seed};
         if(version>=40||reference)note={...note,motion:event.spectralMotion};
         if(version>=39&&(note.kind==='voice-damp'||note.dub))return {...note,time};

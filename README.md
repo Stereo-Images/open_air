@@ -15,6 +15,8 @@ This branch adds an **Arrangement** menu to the desktop player. Run this branch 
 | Original | The original bell line over the shared groove | 68 |
 | Melody | The bell leaves a phrase unfinished and supplies the missing note later | 68 |
 | Melody + choir | A sustained voice takes the same note and opens from “oh” to “ah” as the harmony moves beneath it | 68 |
+| Melody + choir + saw arpeggio | A filtered sawtooth plays the moving line | 69 |
+| Melody + choir + organ arpeggio | The same line uses the organ registration with a shorter touch | 69 |
 
 Choose the arrangement in the window where you press **Play**. Every new Play draws fresh seeds. For an exact comparison, use saved scores from the same ensemble recipe. Older pulse scores and recipes still play as written.
 
@@ -22,7 +24,17 @@ Both lengths keep their free opening. The planner reads its intervals and rhythm
 
 The voice comes from a synthesized vowel source. Overlapping 120–250 ms grains move through the source slowly, aligned to whole pitch periods. The shared mixer identifies the singing player as **Voice**. Its Solo and Mute controls cover the dry sound and room send. The browser generates the voice locally from the score.
 
-All three arrangements use the same second-half hi-hat pattern when a drummer joins. The pattern comes from [the earlier percussion study](https://github.com/Stereo-Images/open_modular/pull/19). The kick, snare, bass and pitched parts retain their individual arrangements. The original Open player remains independent.
+All arrangements use the same second-half hi-hat pattern when a drummer joins. The pattern comes from [the earlier percussion study](https://github.com/Stereo-Images/open_modular/pull/19). The original Open player remains independent.
+
+### Two arpeggio sounds
+
+**Melody + choir** remains the default. Choose either arpeggio arrangement before pressing Play. Both add the same notes to the choir score. A separate **Arpeggio** row appears in the live mix during the performance. Use Solo or Mute to hear what the line contributes.
+
+The upper notes follow the contour of the opening bells. Shorter notes move underneath them. Where possible, a pitch shared by two chords rings across the change. The answer reads the opening contour backwards. The saw stays in tune while two low-pass filters soften its edge. The organ uses the ensemble's six harmonics and effects, with a quicker attack and release. Both feed the same room.
+
+In Long a brief phrase can fill an early bell rest. The main line waits through the sixteen-bar change and four bars of the new groove. It leaves room for the sung entrance, then returns. Short fits two smaller phrases around the open hats. Both lengths keep the free opening and coda clear. This part also works without drums.
+
+For Luminous seed 42 at 121 Hz with four players (81, 217, 353, 489) and drummer 91, compare **6:39–6:53** in Long and **1:26–1:35** in Short. Other seeds follow their own opening contours, harmony and timing.
 
 ## The ensemble
 
@@ -54,7 +66,7 @@ Changes fade over 20 ms. Muting a pitched player fades its direct sound and stop
 
 ## Opening phrases
 
-New performances use **score format 68**. Saved pulse and singing scores retain their earlier drum parts. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
+The original three arrangements use **score format 68**. Arpeggio arrangements use **69**. Saved pulse and singing scores retain their earlier drum parts. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
 
 Each Long opening takes six to twelve gestures from the earlier four-part bell and organ generator. The ensemble seed determines the melodic line, supporting harmony and intervals between attacks. A separate draw can thin one later gesture to bell and organ alone. Some phrases finish before that happens.
 
@@ -120,7 +132,7 @@ The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its uppe
 
 Eight alternating hat echoes retain their dotted-eighth timing and 38% feedback-equivalent decay. They branch before the new dry gains, making the immediate hits more prominent relative to their echoes. The drummer's **0–100%** level controls the whole kit and echoes together over a **20 ms** ramp. Without a drummer, the pitched ensemble continues alone.
 
-Formats 59–61, 67 and 68 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
+Formats 59–61 and 67–69 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
 
 Dry hats retain the slow 40–80 second drift around 10 kHz with Q 0.65.
 

@@ -2427,10 +2427,10 @@ test('format-51 restores the exact format-49 bell, organ, bass, drums and room a
  assert.deepEqual(renders[1],renders[0]);
 });
 
-for(const version of [59,60,61,67,68]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
+for(const version of [59,60,61,67,68,69]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
  const core=require('../modular-core');
  const Planner = {59:core.OpeningStudyEnsemble,60:core.FreeStudyEnsemble,61:core.PulseStudyEnsemble,
-   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble}[version];
+   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble}[version];
  const ensemble=new Planner({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++) ensemble.join('w'+i,{seed:81+i*136,length:'long',now:0});
  for(let i=0;i<194;i++) ensemble.plan(i/5);
@@ -2486,4 +2486,37 @@ test('a single pitched vowel is seeded, windowed and follows the performing mix 
   for (const path of [channel.dry,channel.wet]) assert.equal(path.gain.events.at(-1)[1],0);
   assert.ok(audio.scheduleBatch([{...event,at:4}]));
   assert.deepEqual(sources()[1].buffer.getChannelData(0),l);
+});
+
+for (const organ of [false,true]) test((organ?'organ':'saw')+' arpeggio shares its tuning, filtered voice and envelope across live and WAV',async()=>{
+  const live=modularAudioHarness(), offline=modularAudioHarness(), audio=live.sandbox.OpenModularAudio;
+  const note={kind:'arpeggio',freq:363,duration:.85,volume:.018,cutoff:1245,pan:-.18,legato:true,
+    ...(organ?{organ:true}:{})};
+  const event={time:1,performer:'arpeggio',seed:123,notes:[note],
+    spectralMotion:{seed:42,clock:1,level:0,target:0}};
+  const score={format:'open-modular',seed:42,version:69,tone:121,events:[event]};
+  await audio.start(42,69);
+  const mix=audible=>audio.setMix([{id:'arpeggio',kind:'arpeggio',audible,mode:audible?null:'mute'}]);
+  mix(true);
+  assert.ok(audio.scheduleBatch([{...event,at:1}]));
+  const ctx=live.contexts[0], channel=live.api.state().bus.channels.get('arpeggio');
+  const pending=offline.sandbox.OpenModularAudio.export(score),out=offline.contexts[0];
+  const original=ctx.nodes.find(n=>n.kind==='oscillator' && n.frequency.value===note.freq);
+  assert.ok(original);
+  assert.equal(original.type,organ?'sine':'sawtooth');
+  if(!organ) {
+    const [shade]=original.connections,[edge]=shade.connections;
+    assert.equal(shade.type,'lowpass');
+    assert.equal(edge.type,'lowpass');
+    assert.deepEqual(shade.frequency.events.map(x=>x[1]),[.72*note.cutoff,note.cutoff,.53*note.cutoff]);
+    assert.equal(edge.frequency.value,note.cutoff*1.18);
+    assert.equal(original.detune.value,0);
+  }
+  for(const s of out.suspensions){out.currentTime=s.time;s.resolve();await new Promise(resolve=>setImmediate(resolve));}
+  assert.deepEqual(voiceControls(ctx),voiceControls(out));
+  mix(false);
+  for (const p of [channel.dry,channel.wet]) assert.equal(p.gain.events.at(-1)[1],0);
+  out.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
+  audio.stop();live.advance(.2);
+  assert.equal(live.api.state().nodes,0);
 });

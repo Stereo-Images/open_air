@@ -1,7 +1,7 @@
 /* A shared conductor, with one explicitly started audio host for every voice. */
 "use strict";
-importScripts("modular-core.js?v=modular-83");
-const { OpenHatStudyEnsemble, clock } = OpenModular;
+importScripts("modular-core.js?v=modular-84");
+const { ArpeggioStudyEnsemble, OpenHatStudyEnsemble, clock } = OpenModular;
 const clients = new Map();
 let ensemble = null, host = null, nextId = 0, lastState = 0, performanceLength = null, performanceRecipe = null;
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -21,6 +21,7 @@ function mixer(now) {
     else rows.set(id, {id, name: 'Player ' + number});
   }
   if (rows.size >= 2) rows.set('bass', {id: 'bass', name: 'Bass'});
+  if (host && ensemble instanceof ArpeggioStudyEnsemble) rows.set('arpeggio', {id:'arpeggio',name:'Arpeggio'});
   if (drums) rows.set(drums.id, drums);
   // A planner can be a chord ahead. Display the actual sounding player and
   // frequency, including changes that arrive between normal status updates.
@@ -94,7 +95,8 @@ self.onconnect = ({ ports: [port] }) => {
           if (!players.some(c => c === client)) throw Error("This player is not ready.");
           if(client.config.role==='drummer')throw Error('Press Play in a melodic player to start the ensemble.');
           if (players.filter(p=>p.config.role!=='drummer').length > OpenModular.MAX_MEMBERS) throw Error("Open at most eight player windows in this room.");
-          ensemble = new OpenHatStudyEnsemble({ seed: data.seed >>> 0, tone: data.tone, now, arrangement:data.arrangement });
+          const Planner = ['arpeggio','organ-arp'].includes(data.arrangement) ? ArpeggioStudyEnsemble : OpenHatStudyEnsemble;
+          ensemble = new Planner({ seed: data.seed >>> 0, tone: data.tone, now, arrangement:data.arrangement });
           host = client.id;
           performanceLength = client.config.length;
           for (const player of players) ensemble.join(player.id, { seed: newSeed(), ...player.config, now });
@@ -147,7 +149,7 @@ setInterval(() => {
     const { events, ended } = ensemble.plan(now);
     for (const event of events) {
       for (const {kind, freq, duration, vowel} of event.notes) {
-        if (!['bell', 'organ', 'bass', 'vowel'].includes(kind)) continue;
+        if (!['bell', 'organ', 'bass', 'vowel', 'arpeggio'].includes(kind)) continue;
         parts.push({id: kind === 'bass' ? 'bass' : event.performer, at: event.at, end: event.at + duration, kind: vowel ? 'vowel' : kind, freq});
         nextPartChange = Math.min(nextPartChange, event.at);
       }

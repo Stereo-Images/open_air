@@ -942,11 +942,18 @@ test('the starting player chooses the arrangement and a vocal score loads in the
   await open(page,'vocal-comparison');
   await open(peer,'vocal-comparison');
   await expect(page.locator('#arrangement')).toHaveValue('choir');
-  for (const option of ['melody','original','choir']) {
+  for (const option of ['melody','original','arpeggio','organ-arp','choir']) {
     await page.locator('#arrangement').selectOption(option);
     await page.locator('#modularPlay').click();
     await expect(peer.locator('#arrangement')).toBeDisabled();
     await expect(peer.locator('#arrangement')).toHaveValue(option);
+    const solo=peer.getByRole('button',{name:'Solo Arpeggio',exact:true});
+    if (option==='arpeggio' || option==='organ-arp') {
+      await solo.click();
+      await expect(page.getByRole('button',{name:'Solo Arpeggio',exact:true})).toHaveAttribute('aria-pressed','true');
+      await page.getByRole('button',{name:'Mute Arpeggio',exact:true}).click();
+      await expect(peer.getByRole('button',{name:'Mute Arpeggio',exact:true})).toHaveAttribute('aria-pressed','true');
+    } else await expect(solo).toHaveCount(0);
     await page.locator('#modularStop').click();
     await expect(peer.locator('#arrangement')).toBeEnabled();
   }

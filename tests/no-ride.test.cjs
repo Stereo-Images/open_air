@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process'),core=require('../modular-core');
-function make(seed,length,count=4,tone=121,Planner=core.NoRideStudyEnsemble,drummer=true){
- const e=new Planner({seed,tone,now:0});
+function make(seed,length,count=4,tone=121,Planner=core.NoRideStudyEnsemble,drummer=true,arrangement){
+ const e=new Planner({seed,tone,now:0,arrangement});
  for(let i=0;i<count;i++)e.join('w'+i,{seed:81+i*136,length,now:0});
  if(drummer)e.join('d',{role:'drummer',seed:91,length,level:1,now:0});return e;
 }
@@ -45,7 +45,8 @@ test('new scores reject a ride while historical gentle-bell scores keep their ex
   JSON.stringify(run(make(42,length,4,121,old.module.exports.GentleBellStudyEnsemble))));
 });
 
-test('ordinary Play can generate the current Luminous arrangement through the normal shared worker',()=>{
+for (const arrangement of [undefined,'arpeggio','organ-arp'])
+test('ordinary Play generates Luminous through the shared worker with '+(arrangement || 'default arrangement'),()=>{
  let now=0,tick;const draws=[81,217,353,489,91],scope={
   self:{},performance:{timeOrigin:0,now:()=>now*1000},Uint32Array,structuredClone,
   crypto:{getRandomValues(a){assert.ok(draws.length);a[0]=draws.shift();return a;}},
@@ -60,15 +61,16 @@ test('ordinary Play can generate the current Luminous arrangement through the no
   send({type:'configure',length:'long',role,level:1,available:true});return {messages,send};
  }
  const clients=Array.from({length:4},()=>connect('melodic'));clients.push(connect('drummer'));
- const host=clients[0];host.send({type:'play',tone:121,seed:42});
+ const host=clients[0];host.send({type:'play',tone:121,seed:42,arrangement});
  host.send({type:'performance',request:1});const recipe=host.messages.find(m=>m.type==='recipe').recipe;
- assert.equal(recipe.planner,'open-hat-study');assert.equal(draws.length,0);
+ assert.equal(recipe.planner,arrangement?'arpeggio-study':'open-hat-study');assert.equal(draws.length,0);
  for(let i=0;i<4600;i++){now=i/5;host.send({type:'ping'});tick();}
  host.send({type:'score',request:2});const score=host.messages.findLast(m=>m.type==='score').score;
  assert.ok(!host.messages.some(m=>m.type==='error'));
  // Only window names differ between a real room and the saved export recipe.
  const names=new Map([...recipe.players.map((p,i)=>[p.id,'w'+i]),[recipe.drummer.id,'d']]);
- const normalized=core.validateScore({...score,events:score.events.map(e=>({...e,performer:names.get(e.performer)}))});
- assert.equal(normalized.version,68);
- assert.deepEqual(normalized,run(make(42,"long",4,121,core.OpenHatStudyEnsemble)));
+ const normalized=core.validateScore({...score,events:score.events.map(e=>({...e,performer:names.get(e.performer)??e.performer}))});
+ assert.equal(normalized.version,arrangement?69:68);
+ const Planner=arrangement?core.ArpeggioStudyEnsemble:core.OpenHatStudyEnsemble;
+ assert.deepEqual(normalized,run(make(42,"long",4,121,Planner,true,arrangement)));
 });

@@ -94,11 +94,13 @@ for (const length of ['short','long']) {
   });
 }
 
-test('the open-hat score limit is bounded and applies only to format 68',()=>{
+test('the open-hat score limit is bounded and leaves the earlier formats alone',()=>{
   const {score}=study({length:'short'});
   const kick=score.events.find(e=>e.notes[0].kind==='kick');
   const dense=n=>({...score,events:Array.from({length:n},(_,i)=>({...kick,id:i+1,time:i*.1}))});
   assert.doesNotThrow(()=>core.validateScore(dense(560)));
   assert.throws(()=>core.validateScore(dense(561)));
+  assert.doesNotThrow(()=>core.validateScore({...dense(560),version:69}));
+  assert.throws(()=>core.validateScore({...dense(561),version:69}));
   assert.throws(()=>core.validateScore({...dense(481),version:67}));
 });
