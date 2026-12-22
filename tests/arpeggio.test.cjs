@@ -5,7 +5,8 @@ const vm = require('node:vm');
 const core = require('../modular-core');
 
 function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2,start=0}={}) {
-  const Planner = arrangement==='arch' ? core.ArchStudyEnsemble :
+  const Planner = arrangement==='spectral' ? core.SpectralStudyEnsemble :
+    arrangement==='arch' ? core.ArchStudyEnsemble :
     arrangement==='cathedral' ? core.CathedralStudyEnsemble :
     arrangement==='choir' ? core.OpenHatStudyEnsemble : core.ArpeggioStudyEnsemble;
   const e = new Planner({seed,tone,arrangement,now:start});
@@ -91,7 +92,19 @@ for (const length of ['short','long']) {
       return next && time+a.notes[0].duration>next.at+.05;
     }));
   });
-  for (const arrangement of ['arpeggio','cathedral','arch'])
+  test(length+' spectral saw preserves every arch event and selects the new renderer only for new recipes',()=>{
+    for (const options of [{},{seed:17,players:3,tone:142,drums:false}]) {
+      const {score,recipe}=run(length,'spectral',options);
+      const prior=run(length,'arch',options);
+      assert.equal(recipe.planner,'spectral-study');
+      assert.equal(recipe.arrangement,'cathedral');
+      assert.equal(score.version,71);
+      assert.deepEqual({...score,version:70},prior.score);
+      assert.deepEqual(offline(recipe),score);
+      assert.deepEqual(offline(prior.recipe),prior.score);
+    }
+  });
+  for (const arrangement of ['arpeggio','cathedral','arch','spectral'])
   test(length+' '+arrangement+' follows the generated chords, leaving the voice and tempo transition clear',()=>{
     for(const [seed,tone,players,drums] of [[42,121,4,true],[0,110,1,false],[6,200,8,true],[17,142,3,false]]) {
       const {score,e,arps}=run(length,arrangement,{seed,tone,players,drums,step:.4,start:72});

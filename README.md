@@ -15,7 +15,7 @@ This branch adds an **Arrangement** menu to the desktop player. Run this branch 
 | Original | The original bell line over the shared groove | 68 |
 | Melody | The bell leaves a phrase unfinished and supplies the missing note later | 68 |
 | Melody + choir | A sustained voice takes the same note and opens from “oh” to “ah” as the harmony moves beneath it | 68 |
-| **Melody + choir + cathedral saw** | The saw takes a pitch from the bell, opens into a run and gives a note back | 70 |
+| **Melody + choir + cathedral saw** | A breath of high harmonics follows the saw as it takes a pitch from the bell | 71 |
 | Melody + choir + soft saw | The earlier line with a softer attack | 69 |
 | Melody + choir + organ arpeggio | The same earlier line with the organ registration | 69 |
 
@@ -33,9 +33,11 @@ All arrangements use the same second-half hi-hat pattern when a drummer joins. T
 
 The saw listens for a recent bell note that fits the current chord. It can echo that pitch in another octave or wait for the next bell. A high accent and three lower notes introduce the rhythm. The upper line follows the opening bells and traces their contour backwards after the voice. Eighth notes sit with the hats and sixteenth-note pickups fall slightly late. A note shared by two chords can ring across the change.
 
-The runs thin to four attacks, then two, then one when the phrase is long enough. The last note anticipates a nearby bell or the sung vowel when their pitch fits the harmony. The original cathedral saw sound and its reverb carry through the rests. New performances use the `arch-study` recipe. Earlier `cathedral-study` recipes still generate the earlier phrasing. Both use score format 70.
+The runs thin to four attacks, then two, then one when the phrase is long enough. The last note anticipates a nearby bell or the sung vowel when their pitch fits the harmony. New performances use the `spectral-study` recipe. The notes are identical to `arch-study`. Earlier `arch-study` and `cathedral-study` recipes keep their original sound and phrasing in score format 70.
 
-One sawtooth stays at the written pitch. It reaches full level in 4 ms on the short notes and 6 ms on the longer upper notes. Two low-pass filters soften the edge, and a high shelf adds 2.3 dB above 1.85 kHz. The short replies get an extra 3.8 dB on the dry path so their rhythm comes through.
+One sawtooth stays at the written pitch. It reaches full level in 4 ms on the short notes and 6 ms on the longer upper notes. Two low-pass filters soften the edge. The high shelf at 1.85 kHz now adds 4.8 dB, up from 2.3 dB. The short replies get an extra 3.8 dB on the dry path so their rhythm comes through.
+
+A parallel path mixes the saw's upper harmonics with a little noise generated from each note's seed. A 3.6 kHz high-pass feeds a broad band centered on a harmonic near 7 kHz. The center falls by 28% over the note. The noise rises over 38 ms on sustained notes and 17 ms on short replies, which receive half as much noise. Both paths share the note envelope, pan, room send and mixer controls. The hiss stops with the note and the room decays naturally.
 
 A 215 Hz high-pass keeps bass out of the reverb send. The send has 35 ms of extra pre-delay and feeds the existing 25-second room. Two quiet reflections arrive on opposite sides at 55 and 87 ms. These changes apply only to the cathedral saw.
 
@@ -73,7 +75,7 @@ Changes fade over 20 ms. Muting a pitched player fades its direct sound and stop
 
 ## Opening phrases
 
-The cathedral saw uses **score format 70**. Soft saw and organ arpeggios retain **69**, and the three arrangements without arpeggios retain **68**. Saved pulse and singing scores retain their earlier drum parts. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
+The cathedral saw uses **score format 71**. Soft saw and organ arpeggios retain **69**, and the three arrangements without arpeggios retain **68**. Saved pulse and singing scores retain their earlier drum parts. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
 
 Each Long opening takes six to twelve gestures from the earlier four-part bell and organ generator. The ensemble seed determines the melodic line, supporting harmony and intervals between attacks. A separate draw can thin one later gesture to bell and organ alone. Some phrases finish before that happens.
 
@@ -139,7 +141,7 @@ The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its uppe
 
 Eight alternating hat echoes retain their dotted-eighth timing and 38% feedback-equivalent decay. They branch before the new dry gains, making the immediate hits more prominent relative to their echoes. The drummer's **0–100%** level controls the whole kit and echoes together over a **20 ms** ramp. Without a drummer, the pitched ensemble continues alone.
 
-Formats 59–61 and 67–70 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
+Formats 59–61 and 67–71 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
 
 Dry hats retain the slow 40–80 second drift around 10 kHz with Q 0.65.
 

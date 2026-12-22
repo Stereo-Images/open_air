@@ -2427,10 +2427,10 @@ test('format-51 restores the exact format-49 bell, organ, bass, drums and room a
  assert.deepEqual(renders[1],renders[0]);
 });
 
-for(const version of [59,60,61,67,68,69,70]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
+for(const version of [59,60,61,67,68,69,70,71]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
  const core=require('../modular-core');
  const Planner = {59:core.OpeningStudyEnsemble,60:core.FreeStudyEnsemble,61:core.PulseStudyEnsemble,
-   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble,70:core.CathedralStudyEnsemble}[version];
+   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble,70:core.CathedralStudyEnsemble,71:core.SpectralStudyEnsemble}[version];
  const ensemble=new Planner({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++) ensemble.join('w'+i,{seed:81+i*136,length:'long',now:0});
  for(let i=0;i<194;i++) ensemble.plan(i/5);
@@ -2488,10 +2488,28 @@ test('a single pitched vowel is seeded, windowed and follows the performing mix 
   assert.deepEqual(sources()[1].buffer.getChannelData(0),l);
 });
 
-for (const voice of ['organ','saw','cathedral','cathedral legato']) test(voice+' arpeggio shares its tuning, filtered voice and envelope across live and WAV',async()=>{
-  const organ=voice==='organ', cathedral=voice.startsWith('cathedral'), version=cathedral?70:69;
+test('spectral saw breath is per strike, reproducible for seed zero and silent at zero volume', async()=>{
+  const live=modularAudioHarness(), audio=live.sandbox.OpenModularAudio;
+  await audio.start(42,71);
+  const note={kind:'arpeggio',freq:242,duration:.25,cutoff:1430,pan:-.1,volume:.016,legato:false};
+  const event=(at,seed,volume=note.volume)=>({at,seed,performer:'arpeggio',notes:[{...note,volume}]});
+  const ctx=live.contexts[0], first=ctx.nodes.length;
+  assert.ok(audio.scheduleBatch([event(1,0),event(1.5,11),event(2,0),event(2.5,2,0)]));
+  const sources=ctx.nodes.slice(first).filter(n=>n.kind==='bufferSource');
+  assert.equal(sources.length,3);
+  const [a,b,c]=sources.map(n=>n.buffer.getChannelData(0));
+  assert.deepEqual(a,c);
+  assert.ok(a.some((v,i)=>v!==b[i]));
+  assert.ok(sources.every(n=>!n.loop && n.stopTime-n.startTime===note.duration));
+  audio.stop();live.advance(.2);
+  assert.equal(live.api.state().nodes,0);
+});
+
+for (const voice of ['organ','saw','cathedral','cathedral legato','spectral','spectral legato']) test(voice+' arpeggio shares its tuning, filtered voice and envelope across live and WAV',async()=>{
+  const organ=voice==='organ', spectral=voice.startsWith('spectral');
+  const cathedral=spectral||voice.startsWith('cathedral'), version=spectral?71:cathedral?70:69;
   const live=modularAudioHarness(), offline=modularAudioHarness(), audio=live.sandbox.OpenModularAudio;
-  const note={kind:'arpeggio',freq:363,duration:.85,volume:.018,cutoff:1245,pan:-.18,legato:voice!=='cathedral',
+  const note={kind:'arpeggio',freq:363,duration:.85,volume:.018,cutoff:1245,pan:-.18,legato:!cathedral||voice.endsWith('legato'),
     ...(organ?{organ:true}:{})};
   const event={time:1,performer:'arpeggio',seed:123,notes:[note],
     spectralMotion:{seed:42,clock:1,level:0,target:0}};
@@ -2520,7 +2538,32 @@ for (const voice of ['organ','saw','cathedral','cathedral legato']) test(voice+'
     const [shade]=osc.connections,[edge]=shade.connections,[shelf]=edge.connections,[amp]=shelf.connections;
     assert.equal(shelf.type,'highshelf');
     assert.equal(shelf.frequency.value,1850);
-    assert.equal(shelf.gain.value,2.3);
+    assert.equal(shelf.gain.value,spectral?4.8:2.3);
+    const air=context.nodes.find(n=>n.kind==='bufferSource' && n.startTime===1);
+    if (spectral) {
+      assert.ok(air);
+      assert.equal(air.stopTime,osc.stopTime);
+      assert.equal(air.buffer.sampleRate,44100);
+      assert.equal(air.buffer.length,Math.ceil(note.duration*44100));
+      const other=ctx.nodes.find(n=>n.kind==='bufferSource' && n.startTime===1);
+      const data=air.buffer.getChannelData(0);
+      assert.ok(data.some(x=>x>.5) && data.some(x=>x<-.5));
+      assert.deepEqual(data,other.buffer.getChannelData(0));
+      const [breath]=air.connections,[high]=breath.connections,[band]=high.connections;
+      assert.deepEqual(breath.gain.events[1],['ramp',note.legato ? .60 : .30,1+(note.legato ? .038 : .017)]);
+      assert.equal(osc.connections[1].connections[0],high);
+      assert.equal(high.type,'highpass');
+      assert.equal(high.frequency.value,3600);
+      assert.equal(band.type,'bandpass');
+      const center=band.frequency.events[0][1];
+      assert.equal(center%note.freq,0);
+      assert.ok(center>6200 && center<8300);
+      assert.equal(band.frequency.events.at(-1)[1],center*.72);
+      assert.equal(band.connections[0],amp);
+    } else {
+      assert.equal(air,undefined);
+      assert.equal(osc.connections.length,1);
+    }
     assert.deepEqual(amp.gain.events[1],['ramp',note.volume,1+(note.legato ? .006 : .004)]);
     const dry=amp.connections.find(n=>n.kind==='panner');
     const afterPan=dry.connections[0];

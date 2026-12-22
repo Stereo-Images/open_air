@@ -1525,6 +1525,37 @@
     return Math.min(note.legato ? .098 : .047,note.duration*.25);
   }
 
+  // Let a few of the unfiltered saw's upper partials through. Mix a
+  // different breath into each attack, centered on a harmonic of that
+  // note. Both go through the same amplitude, pan, mute and room paths.
+  function spectralSaw(own, ctx, saw, amp, note, time) {
+    const end=time+note.duration;
+    const noise=own(ctx.createBufferSource());
+    const buffer=ctx.createBuffer(1,Math.ceil(note.duration*44100),44100);
+    const samples=buffer.getChannelData(0), random=mulberry32(note.airSeed ^ 0x41495253);
+    for (let i=0;i<samples.length;i++) samples[i]=random()*2-1;
+    noise.buffer=buffer;
+
+    const partials=own(ctx.createGain()), breath=own(ctx.createGain());
+    const high=own(ctx.createBiquadFilter()), band=own(ctx.createBiquadFilter());
+    const center=Math.round((5720+.82*note.cutoff)/note.freq)*note.freq;
+    high.type='highpass';high.frequency.value=3600;high.Q.value=-2.5;
+    band.type='bandpass';band.Q.value=1.55;
+    band.frequency.setValueAtTime(center,time);
+    band.frequency.exponentialRampToValueAtTime(center*.72,end);
+    partials.gain.value=.16;
+    // Round the noise onset behind the pitched attack. A held note can
+    // open further than a short reply between hi-hat strokes.
+    const level=note.legato ? .60 : .30;
+    breath.gain.setValueAtTime(0,time);
+    breath.gain.linearRampToValueAtTime(level,time+(note.legato ? .038 : .017));
+    breath.gain.exponentialRampToValueAtTime(level*.4,end);
+    saw.connect(partials);partials.connect(high);
+    noise.connect(breath);breath.connect(high);
+    high.connect(band);band.connect(amp);
+    noise.start(time);noise.stop(end);
+  }
+
   // One fixed-pitch saw with independent timbre and amplitude envelopes.
   function scheduleArpeggio(ctx, destination, wetSend, note, time) {
     if (!note.volume) return;
@@ -1551,8 +1582,9 @@
       saw.connect(shade);shade.connect(edge);
       if (note.cathedral) {
         const shelf=own(ctx.createBiquadFilter());
-        shelf.type='highshelf';shelf.frequency.value=1850;shelf.gain.value=2.3;
+        shelf.type='highshelf';shelf.frequency.value=1850;shelf.gain.value=note.airSeed===undefined ? 2.3 : 4.8;
         edge.connect(shelf);shelf.connect(amp);
+        if (note.airSeed!==undefined) spectralSaw(own,ctx,saw,amp,note,time);
         cathedralSend(own,ctx,amp,destination,wetSend);
       } else {
         const send=own(ctx.createGain());
@@ -2378,7 +2410,7 @@
         const fade = Math.min(Math.ceil(sampleRate * 0.05), length);
         // Native convolution can move the final -80 dB crossing by a frame.
         // Keep the original taper and pad only silence to a render quantum.
-        const padded = sessionSnapshot.version === 70
+        const padded = sessionSnapshot.version >= 70
           ? Math.min(renderedBuffer.length, Math.ceil(length / 128) * 128) : length;
         encodedBuffer = { length: padded, sampleRate, numberOfChannels: channels.length,
           copyFromChannel(target, ch, offset) {
@@ -2507,9 +2539,10 @@
       const snarePickup = version >= 54 && event.snarePickup === true;
       const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
       const fixedRoom = version >= 59;
-      const cathedral = version===70;
+      const spectralSawVoice = version===71;
+      const cathedral = version===70 || spectralSawVoice;
       const singing = version===67 || version===68 || version===69 || cathedral;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70].includes(version);
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70,71].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2522,6 +2555,7 @@
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
       return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
         if (note.kind==='arpeggio') {
+          if (spectralSawVoice) return {...note,time,cathedral:true,airSeed:event.seed};
           if (!note.organ) return cathedral ? {...note,time,cathedral:true} : {...note,time};
           // Share the existing organ registration and effects. Only shorten
           // the key action so the line speaks within a half-beat.
