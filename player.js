@@ -2376,7 +2376,11 @@
       if (length < renderedBuffer.length) {
         // Only the final 50 ms of sub-threshold sound is tapered to exact zero.
         const fade = Math.min(Math.ceil(sampleRate * 0.05), length);
-        encodedBuffer = { length, sampleRate, numberOfChannels: channels.length,
+        // Native convolution can move the final -80 dB crossing by a frame.
+        // Keep the original taper and pad only silence to a render quantum.
+        const padded = sessionSnapshot.version === 70
+          ? Math.min(renderedBuffer.length, Math.ceil(length / 128) * 128) : length;
+        encodedBuffer = { length: padded, sampleRate, numberOfChannels: channels.length,
           copyFromChannel(target, ch, offset) {
             target.set(channels[ch].subarray(offset, offset + target.length));
             for (let i = Math.max(0, length - fade - offset); i < target.length; i++)

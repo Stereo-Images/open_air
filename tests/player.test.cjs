@@ -2537,7 +2537,21 @@ for (const voice of ['organ','saw','cathedral','cathedral legato']) test(voice+'
   }
   mix(false);
   for (const p of [channel.dry,channel.wet]) assert.equal(p.gain.events.at(-1)[1],0);
-  out.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
+  if (cathedral) {
+    // Simulate two native convolutions that cross -80 dB one frame apart.
+    const rate=44100, last=4*rate+(note.legato ? 1 : 0);
+    const tail=new Float32Array(rate*7);
+    tail[last]=.00011;
+    tail.fill(.00008,last+1);
+    out.resolve(audioBuffer([tail,tail]));
+    await pending;
+    const wav=Buffer.from(await offline.blobs[0].arrayBuffer());
+    assert.equal((wav.length-44)/4,Math.ceil((6*rate+1)/128)*128);
+    assert.ok(wav.readInt16LE(44+last*4)>0);
+    assert.ok(wav.subarray(44+4*(last+1+2*rate)).every(b=>b===0));
+  } else {
+    out.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;
+  }
   audio.stop();live.advance(.2);
   assert.equal(live.api.state().nodes,0);
 });
