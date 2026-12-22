@@ -1504,7 +1504,7 @@
   // The dry attack stays close. Two quiet reflections reach opposite
   // sides before the long shared room takes over. Filter the send only
   // so that low notes do not continually excite the bottom of the room.
-  function cathedralSend(own, ctx, input, destination, wetSend) {
+  function cathedralSend(own, ctx, input, destination, wetSend, note) {
     const high=own(ctx.createBiquadFilter());
     high.type='highpass';high.frequency.value=215;high.Q.value=-3;
     input.connect(high);
@@ -1518,6 +1518,19 @@
       high.connect(wall);wall.connect(pan);pan.connect(level);
       level.connect(destination);level.connect(send);
     }
+    if (!note.dotted) return .09;
+    // Two finite taps of the gated, high-passed attack. Bypass the
+    // cathedral return so the echoes never accumulate in its long tail.
+    const eighth=45/note.bpm;
+    for (const [multiple,side,cutoff,amount] of [[1,.51,3350,.185],[2,-.38,1900,.055]]) {
+      const tap=own(ctx.createDelay(1)), shade=own(ctx.createBiquadFilter());
+      const pan=own(ctx.createStereoPanner()), gain=own(ctx.createGain());
+      tap.delayTime.value=multiple*eighth;
+      shade.type='lowpass';shade.frequency.value=cutoff;shade.Q.value=-3;
+      pan.pan.value=side;gain.gain.value=amount*(note.legato ? 1 : 1.25);
+      high.connect(tap);tap.connect(shade);shade.connect(pan);pan.connect(gain);gain.connect(destination);
+    }
+    return 2*eighth;
   }
 
   function arpeggioAttack(note) {
@@ -1580,12 +1593,13 @@
       amp.gain.linearRampToValueAtTime(0,end);
       pan.pan.value=note.pan;
       saw.connect(shade);shade.connect(edge);
+      let tail=0;
       if (note.cathedral) {
         const shelf=own(ctx.createBiquadFilter());
         shelf.type='highshelf';shelf.frequency.value=1850;shelf.gain.value=note.airSeed===undefined ? 2.3 : 4.8;
         edge.connect(shelf);shelf.connect(amp);
         if (note.airSeed!==undefined) spectralSaw(own,ctx,saw,amp,note,time);
-        cathedralSend(own,ctx,amp,destination,wetSend);
+        tail=cathedralSend(own,ctx,amp,destination,wetSend,note);
       } else {
         const send=own(ctx.createGain());
         send.gain.value=.29;
@@ -1599,7 +1613,7 @@
         pan.connect(pluck);pluck.connect(destination);
       } else pan.connect(destination);
       saw.start(time);saw.stop(end);
-      registerVoice(ctx,nodes,end+(note.cathedral ? .09 : 0));
+      registerVoice(ctx,nodes,end+tail);
     } catch (error) {
       for (const node of nodes) {
         try {node.stop?.(time);} catch {}
@@ -2539,10 +2553,11 @@
       const snarePickup = version >= 54 && event.snarePickup === true;
       const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
       const fixedRoom = version >= 59;
-      const spectralSawVoice = version===71;
+      const dotted = version===73;
+      const spectralSawVoice = version===71 || dotted;
       const cathedral = version===70 || spectralSawVoice;
       const singing = version===67 || version===68 || version===69 || cathedral;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70,71].includes(version);
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70,71,73].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2555,7 +2570,7 @@
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
       return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
         if (note.kind==='arpeggio') {
-          if (spectralSawVoice) return {...note,time,cathedral:true,airSeed:event.seed};
+          if (spectralSawVoice) return {...note,time,cathedral:true,airSeed:event.seed,dotted};
           if (!note.organ) return cathedral ? {...note,time,cathedral:true} : {...note,time};
           // Share the existing organ registration and effects. Only shorten
           // the key action so the line speaks within a half-beat.

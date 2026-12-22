@@ -6,7 +6,7 @@
     const audio = window.OpenModularAudio;
     const { clock, validateScore, validTone } = window.OpenModular;
     const arpeggios = {
-      "cathedral": { name: "Cathedral saw", version: 71 },
+      "cathedral": { name: "Cathedral saw", version: 73 },
       "arpeggio": { name: "Soft saw", version: 69 },
       "organ-arp": { name: "Organ", version: 69 }
     };
@@ -145,7 +145,7 @@
     async function generatePerformance() {
       const recipe = await requestScore("performance");
       if (!recipe?.players?.length) throw Error("Start at least one player first.");
-      const planner = new Worker("modular-export-worker.js?v=modular-87");
+      const planner = new Worker("modular-export-worker.js?v=modular-89");
       try {
         return await new Promise((resolve, reject) => {
           planner.onmessage = ({ data }) => {
@@ -259,7 +259,7 @@
     function connect() {
       if (worker) { worker.port.postMessage({ type: "disconnect" }); worker.port.close(); }
       ready = false;
-      worker = new SharedWorker(new URL("modular-worker.js?v=modular-87", location.href), { name: `open-modular-87-${room}` });
+      worker = new SharedWorker(new URL("modular-worker.js?v=modular-89", location.href), { name: `open-modular-89-${room}` });
       worker.onerror = () => fail("Modular could not connect. Reload this page to try again.");
       worker.port.onmessageerror = () => fail("The ensemble connection failed. Reload to try again.");
       worker.port.onmessage = ({ data }) => {

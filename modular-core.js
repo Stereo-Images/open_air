@@ -3,7 +3,7 @@
  * This has its own score version and does not change solo engines 1 or 3. */
 (function(root) {
   "use strict";
-  const VERSION = 71;
+  const VERSION = 73;
   const BELL_PROFILES = Object.freeze([
     { ratio: 2.00, index: 0.85, cutoff: 4.8, spread: 1.2, balance: 0.72 },
     { ratio: 2.73, index: 1.15, cutoff: 4.2, spread: 2.4, balance: 0.62 },
@@ -1340,7 +1340,7 @@
       // New harmonies usually have time to register; brief 1–2 second blocks
       // are passing revoicings. Both retain a clear collective attack.
       const durations = change ? [[3, 1], [4, 3], [5, 4], [6, 3], [7, 2]] : [[1, 1], [2, 2], [3, 3], [4, 3], [5, 2], [6, 1], [7, 1]];
-      const duration = this.span = opening?.duration ?? choose(durations.map(([value, weight]) => ({ value, weight })), this.timingRng);
+      const duration = this.span = opening?.duration ?? this.refrainSpan?.() ?? choose(durations.map(([value, weight]) => ({ value, weight })), this.timingRng);
       const pitches = opening ? [...opening.support.slice(0, count - 1), opening.lead] : this.selectVoicing(players, change);
       const thin = count <= 2 && available.length > 2 && !this.keepSparseBass;
       const swelling = duration >= 4 && count >= 2 && this.blockIndex > 0 && this.textureRng() < 0.28
@@ -4159,7 +4159,10 @@
   function singingLine(ensemble) {
     const {seed, tone, route} = ensemble;
     const rng = random(seed ^ 0x564f4943);
-    const preview = new PulseStudyEnsemble({seed, tone, now:0});
+    // Preview the same block lengths as the live player. Only makeBlock is
+    // used here, so the preview never invokes its own melody planner.
+    const Preview = ensemble instanceof DottedStudyEnsemble ? DottedStudyEnsemble : PulseStudyEnsemble;
+    const preview = new Preview({seed, tone, now:0});
     for (const member of ensemble.members.values())
       preview.join(member.id, {seed:member.seed, length:member.length, now:0});
     preview.ensureForm();
@@ -4206,7 +4209,9 @@
       }
     }
     choices.sort((a,b)=>a.cost-b.cost);
-    let answer = choices[0];
+    // In the metered Short, complete the vowel across two bridge chords.
+    // Holding it over the first chord of the coda would swallow the hook.
+    let answer = preview.refrain ? choices.find(c=>c.next.section===arrivalSection) : choices[0];
     // Very short open spaces may end before the next common-tone chord.
     if (!answer) {
       const i = rows.findIndex(r => r.section===arrivalSection && r.progress>=.15 &&
@@ -4371,7 +4376,7 @@
       for (const bell of result.events) {
         if (bell.notes[0].kind!=='bell') continue;
         const row = this.studyLine?.[bell.block];
-        if (!row || row.chord.name!==bell.harmony || row.section===0) continue;
+        if (!row || row.chord.name!==bell.harmony || (row.section===0 && row.cue!=='refrain')) continue;
         const organs = result.events.filter(e=>e.block===bell.block && e.notes[0].kind==='organ')
           .sort((a,b)=>a.notes[0].freq-b.notes[0].freq);
         const choir=this.arrangement!=='melody';
@@ -4548,6 +4553,7 @@
   // ringing note can pass into the next bell or the solo vowel.
   function archPattern(frame,bar,pattern,hint) {
     const {part,bars,from,to,motif}=frame, left=bars-bar;
+    if (part==='refrain') return refrainPattern(frame,bar);
     const statement=hint.map(([tick,voice],i)=>[tick,voice,motif[i]]);
     if (bar<0) return from===undefined ? [] : [[8,3,from]];
     if (part==='memory') return [[0,3,from],[4,0,motif[1]]];
@@ -4646,6 +4652,7 @@
         const shade=bar<0 ? .78 : ending ? .83 : 1;
         const weight=[1.07,.94,.86,.84][voice]*(pickup ? .78 : 1)*shade;
         const note={kind:'arpeggio',freq:pitchToHz(pitch),duration:length,legato:high,
+          ...(study instanceof DottedStudyEnsemble ? {bpm:Math.round(60/beat)} : {}),
           volume:.025*weight*gain*(.79+.21*arc)*(.92+.08*rng()),
           cutoff:clamp(2.35*pitchToHz(pitch)+730+arc*285,1200,2250),
           pan:-.14+.08*Math.sin(bar*.62)+.022*(voice-1)};
@@ -4782,7 +4789,8 @@
     plan(now) {
       const result=super.plan(now);
       if (!this.arpScored && this.phrase?.length && this.studyLine?.length) {
-        arpeggioPhrases(this);
+        if (this instanceof DottedStudyEnsemble && this.form.short) shortRefrain(this);
+        else arpeggioPhrases(this);
         this.arpScored=true;
       }
       const ready=this.arpPending.filter(e=>e.at>=now+.03 && e.at<=now+1.5);
@@ -4819,6 +4827,94 @@
   class SpectralStudyEnsemble extends ArchStudyEnsemble {
     exportRecipe() { return {...super.exportRecipe(),planner:'spectral-study'}; }
     snapshot(now) { return {...super.snapshot(now),version:71}; }
+  }
+
+  // A short take starts with four freely spaced bells. The metered part
+  // uses seven eight-bar cycles. Pitches and chord colors belong to this
+  // seed. Only the places where the refrain comes back are fixed.
+  function shortRefrain(study) {
+    const rows=study.studyLine, start=study.phrase.length;
+    const beat=60/study.kitBpm, bar=4*beat;
+    const first=rows[start];
+    if (!first) return;
+    const opening=study.phrase.map(r=>r.lead);
+    const hook=[], rng=random(study.seed ^ 0x52454652);
+    // The two shorter pairs and two longer bells span 3+5, 8, 3+5, 8 beats.
+    // Keep the same six pitches on each return, even as the organ revoices.
+    const source=[0,1,2,0,1,3];
+    for (const cycle of [0,3,6]) {
+      const at=first.at+cycle*8*bar;
+      const line=rows.slice(start).filter(r=>r.at>=at-1e-6 && r.at<at+8*bar-1e-6);
+      for (let i=0;i<line.length;i++) {
+        const r=line[i];
+        if (r.voice || r.underVoice!==undefined) continue;
+        if (hook[i]===undefined) {
+          const want=opening[source[i]]??r.original;
+          const cost=n=>Math.abs(n-want)+(n===hook[i-1]?5:0)+
+            (r.chord.tones.includes(pc(n))?0:1.1);
+          hook[i]=r.allowed.reduce((a,b)=>cost(a)<=cost(b)?a:b);
+        }
+        r.target=hook[i];
+        r.rest=false;
+        r.shift=0;
+        r.cue='refrain';
+        r.gain=cycle===6 ? .86 : 1;
+      }
+      // Leave a half beat for the bell. The same high/low rhythm returns
+      // over the full kit, then just its upper notes survive in the coda.
+      const frame={part:'refrain',cycle,bars:8,motif:hook};
+      cathedralPhrase(study,at,at+8*bar,cycle===0?.74:cycle===3?.99:.61,
+        {reverse:false,sparse:false,beat,frame},rng);
+    }
+  }
+
+  function refrainPattern(frame,bar) {
+    const {cycle,motif}=frame;
+    if (bar===7) return [];
+    if (cycle===6) return bar%2===0 && bar<6 ? [[2,3,motif[bar/2]]] : [];
+    const line=[0,1,2,1,3,4,5];
+    const notes=[[2,3,motif[line[bar]]],[6,0],[10,1]];
+    if (bar%2) notes.pop();
+    if (cycle===3 && bar>=3) notes.push([13,2],[14,0]);
+    return notes;
+  }
+
+  // Score 72 belonged to a retired vocal experiment. Version 73 carries
+  // the local tempo on the saw so the delay also works without a drummer.
+  class DottedStudyEnsemble extends SpectralStudyEnsemble {
+    ensureForm() {
+      super.ensureForm();
+      if (!this.form.short || this.refrain) return;
+      this.refrain=super.composeOpening().slice(0,4);
+      const free=this.refrain.reduce((s,r)=>s+r.duration,0);
+      const bar=240/this.kitBpm, duration=free+56*bar;
+      // Place section changes just before the bar line to tolerate floating
+      // point rounding in either clock. Drums enter at bar 4 (zero-based).
+      this.form.duration=duration;
+      this.form.edges=[0,...[4,40,48].map(n=>(free+n*bar-1e-6)/duration),1];
+      this.studySeconds.short=duration+TAIL;
+      for (const member of this.members.values())
+        member.deadline=Math.min(this.origin+duration-1e-6,this.performanceDeadline);
+      // The full final refrain supplies the return in place of the older
+      // two-note recollection over a pivot chord.
+      this.recalled.add('0:6');
+    }
+    composeOpening() { return this.refrain || super.composeOpening(); }
+    climatePlan(step) {
+      const plan=super.climatePlan(step);
+      if (this.form.short) {
+        const chorus=[0,3,6].includes(plan.iteration);
+        plan.dwell=chorus ? (plan.slot%2===0?2:1) : 1;
+      }
+      return plan;
+    }
+    refrainSpan() {
+      if (!this.form.short) return;
+      const beats=this.chordQuota===1 ? 8 : this.chordBlocks===0 ? 3 : 5;
+      return beats*60/this.kitBpm;
+    }
+    exportRecipe() { return {...super.exportRecipe(),planner:'dotted-study'}; }
+    snapshot(now) { return {...super.snapshot(now),version:73}; }
   }
 
   class GranularLeadOrganEnsemble extends ScaleLeadOrganEnsemble {
@@ -4889,7 +4985,7 @@
     const fail = () => { throw Error("This is not a supported Open Modular score."); };
     const number = (n, min, max) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
     const seed = n => number(n, 0, 4294967295) && Number.isInteger(n);
-    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 67, 68, 69, 70, 71].includes(input?.version)) {
+    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 67, 68, 69, 70, 71, 73].includes(input?.version)) {
       const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version);
       if (input.version >= 51 && clean.events.some(event => event.notes.some(note => note.kind === 'ride'))) fail();
       return { ...clean, version: input.version, events: clean.events.map((event, index) => {
@@ -4993,10 +5089,12 @@
               e.time-lastArp < (cathedral ? .10 : .20) || !number(n.freq,165,570) ||
               !number(n.duration,cathedral ? .10 : .18,1.25) || !number(n.volume,0,.028) ||
               !number(n.cutoff,690,cathedral ? 2250 : 1600) || !number(n.pan,-.35,.35) ||
+              (arrangementVersion===73 && (!Number.isInteger(n.bpm) || !number(n.bpm,110,130))) ||
               typeof n.legato!=='boolean' || (n.organ!==undefined && (cathedral || n.organ!==true))) fail();
           lastArp=e.time;
           return {kind:'arpeggio',freq:n.freq,duration:n.duration,volume:n.volume,
-            cutoff:n.cutoff,pan:n.pan,legato:n.legato,...(n.organ?{organ:true}:{})};
+            cutoff:n.cutoff,pan:n.pan,legato:n.legato,...(n.organ?{organ:true}:{}),
+            ...(arrangementVersion===73 ? {bpm:n.bpm} : {})};
         }
         if (singing && n?.kind === 'vowel') {
           if (e.notes.length!==1 || n.part!=='answer' || ++vowels>1 ||
@@ -5174,7 +5272,7 @@
       ...(input.version>=39?{masterBpm:input.masterBpm}:{}),events };
   }
   const api = { VERSION, BELL_PROFILES, MAX_MEMBERS, MAX_UPPER_VOICES, MAX_BELL_ATTACKS, BELL_FLOOR, BELL_CEILING, BASS_FLOOR, BASS_CEILING, bassFloor, validTone, SCORE_SECONDS, MIN_BPM, MAX_BPM, MAX_ATTACKS, MAX_EVENTS, TAIL, roomSeconds, roomProfile, CHORDS, BASS_FAMILIES, ALIGNMENT_WINDOW, ALIGNMENT_RELEASE, ALIGNMENT_COOLDOWN, ENVELOPE_CONTRAST_WINDOW, clock, random, bellEnvelope,
-    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, OpenHatStudyEnsemble, ArpeggioStudyEnsemble, CathedralStudyEnsemble, ArchStudyEnsemble, SpectralStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
+    exportFrameLength, bellGainPoints, gainAt, bellEnergy, estimatedLevel, pivotProbability, MAX_FOREGROUND, MIN_RESTRIKE, FOREGROUND_ON, FOREGROUND_OFF, HARMONIC_LEVEL, melodicTarget, prominent, chordDissonanceAllowed, voiceLeadingWeight, overlapWeight, Ensemble, BlockEnsemble, LeadOrganEnsemble, ScaleLeadOrganEnsemble, RememberingEnsemble, RichPhraseEnsemble, LuminousEnsemble, SteadyKitEnsemble, SeedTempoKitEnsemble, TR808KitEnsemble, ResponsiveKitEnsemble, GrooveKitEnsemble, DynamicKitEnsemble, StraightKitEnsemble, FasterKitEnsemble, DrummerEnsemble, StructuredEnsemble, HarmonicEnsemble, DubEnsemble, MovingDubEnsemble, ReferenceEnsemble, WarmStudyEnsemble, ForegroundStudyEnsemble, MutedKickStudyEnsemble, ClimateStudyEnsemble, WarmArcStudyEnsemble, ReferenceVoicingStudyEnsemble, GentleBellStudyEnsemble, NoRideStudyEnsemble, QuietHatStudyEnsemble, BloomStudyEnsemble, PickupStudyEnsemble, HatVariationStudyEnsemble, BellSwellStudyEnsemble, RhythmShiftStudyEnsemble, ResidueStudyEnsemble, OpeningStudyEnsemble, openingPhrase, FreeStudyEnsemble, PulseStudyEnsemble, SingingStudyEnsemble, OpenHatStudyEnsemble, ArpeggioStudyEnsemble, CathedralStudyEnsemble, ArchStudyEnsemble, SpectralStudyEnsemble, DottedStudyEnsemble, generateOpening, gentleBellFM, CLIMATE_ROUTES, motionParameters, motionLevel, motionWetCutoff, motionHatCutoff, DUB, dubTone, dubClash, dubVoicings, openBellTimbre, openBellGesture, kitHarmonicColor, STEADY_KIT_BPM, LUMINOUS_PIVOTS, PHRASE_BPM, PHRASE_BAR, GranularLeadOrganEnsemble, granularPlan, GRANULAR_DURATION, GRANULAR_BREAK, BLOCK_CHORDS, blockVoicings, blockEnvelope, blockFM, validateScore };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OpenModular = api;
 })(globalThis);

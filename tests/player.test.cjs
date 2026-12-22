@@ -2427,10 +2427,10 @@ test('format-51 restores the exact format-49 bell, organ, bass, drums and room a
  assert.deepEqual(renders[1],renders[0]);
 });
 
-for(const version of [59,60,61,67,68,69,70,71]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
+for(const version of [59,60,61,67,68,69,70,71,73]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
  const core=require('../modular-core');
  const Planner = {59:core.OpeningStudyEnsemble,60:core.FreeStudyEnsemble,61:core.PulseStudyEnsemble,
-   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble,70:core.CathedralStudyEnsemble,71:core.SpectralStudyEnsemble}[version];
+   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble,70:core.CathedralStudyEnsemble,71:core.SpectralStudyEnsemble,73:core.DottedStudyEnsemble}[version];
  const ensemble=new Planner({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++) ensemble.join('w'+i,{seed:81+i*136,length:'long',now:0});
  for(let i=0;i<194;i++) ensemble.plan(i/5);
@@ -2505,12 +2505,13 @@ test('spectral saw breath is per strike, reproducible for seed zero and silent a
   assert.equal(live.api.state().nodes,0);
 });
 
-for (const voice of ['organ','saw','cathedral','cathedral legato','spectral','spectral legato']) test(voice+' arpeggio shares its tuning, filtered voice and envelope across live and WAV',async()=>{
-  const organ=voice==='organ', spectral=voice.startsWith('spectral');
-  const cathedral=spectral||voice.startsWith('cathedral'), version=spectral?71:cathedral?70:69;
+for (const voice of ['organ','saw','cathedral','cathedral legato','spectral','spectral legato','dotted','dotted legato']) test(voice+' arpeggio shares its tuning, filtered voice and envelope across live and WAV',async()=>{
+  const dotted=voice.startsWith('dotted');
+  const organ=voice==='organ', spectral=dotted||voice.startsWith('spectral');
+  const cathedral=spectral||voice.startsWith('cathedral'), version=dotted?73:spectral?71:cathedral?70:69;
   const live=modularAudioHarness(), offline=modularAudioHarness(), audio=live.sandbox.OpenModularAudio;
   const note={kind:'arpeggio',freq:363,duration:.85,volume:.018,cutoff:1245,pan:-.18,legato:!cathedral||voice.endsWith('legato'),
-    ...(organ?{organ:true}:{})};
+    ...(dotted?{bpm:voice.endsWith('legato')?115:121}:{}),...(organ?{organ:true}:{})};
   const event={time:1,performer:'arpeggio',seed:123,notes:[note],
     spectralMotion:{seed:42,clock:1,level:0,target:0}};
   const score={format:'open-modular',seed:42,version,tone:121,events:[event]};
@@ -2571,7 +2572,17 @@ for (const voice of ['organ','saw','cathedral','cathedral legato','spectral','sp
     if(context===ctx) assert.equal(note.legato ? afterPan : afterPan.connections[0],channel.dry);
     const filter=amp.connections.find(n=>n.type==='highpass');
     assert.equal(filter.frequency.value,215);
-    assert.deepEqual(filter.connections.map(n=>n.delayTime.value),[.035,.055,.087]);
+    const taps=dotted ? [45/note.bpm,90/note.bpm] : [];
+    assert.deepEqual(filter.connections.map(n=>n.delayTime.value),[.035,.055,.087,...taps]);
+    for (const [i,tap] of filter.connections.slice(3).entries()) {
+      const [shade]=tap.connections, [pan]=shade.connections, [gain]=pan.connections;
+      assert.equal(shade.type,'lowpass');
+      assert.equal(shade.frequency.value,[3350,1900][i]);
+      assert.equal(pan.pan.value,[.51,-.38][i]);
+      assert.equal(gain.gain.value,[.185,.055][i]*(note.legato?1:1.25));
+      assert.equal(gain.connections.length,1);
+      if (context===ctx) assert.equal(gain.connections[0],channel.dry);
+    }
     const [pre,left,right]=filter.connections;
     assert.ok(left.connections[0].pan.value*right.connections[0].pan.value<0);
     const [send]=pre.connections;

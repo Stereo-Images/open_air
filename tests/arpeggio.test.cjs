@@ -5,7 +5,8 @@ const vm = require('node:vm');
 const core = require('../modular-core');
 
 function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2,start=0}={}) {
-  const Planner = arrangement==='spectral' ? core.SpectralStudyEnsemble :
+  const Planner = arrangement==='dotted' ? core.DottedStudyEnsemble :
+    arrangement==='spectral' ? core.SpectralStudyEnsemble :
     arrangement==='arch' ? core.ArchStudyEnsemble :
     arrangement==='cathedral' ? core.CathedralStudyEnsemble :
     arrangement==='choir' ? core.OpenHatStudyEnsemble : core.ArpeggioStudyEnsemble;
@@ -187,4 +188,68 @@ test('arpeggios require a bounded part in a current score',()=>{
   }
   assert.throws(()=>core.validateScore({...only,events:[event,event]}));
   assert.throws(()=>core.validateScore({...only,events:[{...event,performer:'bass'}]}));
+});
+
+test('dotted Long keeps every spectral event and follows the local beat, with or without drums',()=>{
+  for (const options of [{},{seed:6,players:8,tone:200,drums:false}]) {
+    const {score,recipe,arps}=run('long','dotted',options);
+    const old=run('long','spectral',options);
+    assert.equal(score.version,73);
+    assert.equal(recipe.planner,'dotted-study');
+    assert.deepEqual(offline(recipe),score);
+    assert.deepEqual(offline(old.recipe),old.score);
+    if (!options.seed) assert.deepEqual([...new Set(arps.map(a=>a.notes[0].bpm))],[121,115]);
+    const clean=structuredClone(score);
+    for(const e of clean.events) if(e.performer==='arpeggio') delete e.notes[0].bpm;
+    assert.deepEqual({...clean,version:71},old.score);
+  }
+});
+
+test('dotted Short returns to the same eight bars with a fuller answer and an exposed last line',()=>{
+  for(const options of [{},{seed:0,players:1,tone:110,drums:false},{seed:4,players:8,tone:200},{seed:17,tone:142}]) {
+    const {e,score,recipe,arps}=run('short','dotted',options);
+    assert.equal(score.version,73);
+    assert.equal(recipe.planner,'dotted-study');
+    assert.deepEqual(offline(recipe),score);
+    assert.deepEqual(run('short','dotted',{...options,step:.1}).score,score);
+    const bells=score.events.filter(ev=>ev.notes[0].kind==='bell');
+    const before=run('short','spectral',options).score.events.filter(ev=>ev.notes[0].kind==='bell');
+    assert.deepEqual(bells.slice(0,4),before.slice(0,4));
+    const at=bells[4].time, beat=60/e.kitBpm, bar=4*beat;
+    const parts=[0,24,48].map(i=>{
+      const start=at+i*bar;
+      const within=event=>event.time>=start-1e-6&&event.time<start+8*bar-1e-6;
+      // The following phrase may anticipate its first chord by an eighth.
+      const tune=bells.filter(ev=>within(ev) && ev.time<start+8*bar-.5*beat-1e-6)
+        .map(ev=>[Math.round((ev.time-start)/beat*1000),ev.notes[0].freq]);
+      assert.deepEqual(tune.map(x=>x[0]),[0,3000,8000,16000,19000,24000]);
+      return {tune,saw:arps.filter(within)};
+    });
+    assert.deepEqual(parts[0].tune,parts[1].tune);
+    assert.deepEqual(parts[1].tune,parts[2].tune);
+    assert.ok(parts[1].saw.length>parts[0].saw.length);
+    assert.equal(parts[2].saw.length,3);
+    assert.equal(parts.reduce((n,p)=>n+p.saw.length,0),arps.length);
+    const singer=score.events.find(ev=>ev.notes[0].kind==='vowel');
+    assert.ok(singer.time>=at+40*bar && singer.time+singer.notes[0].duration<at+48*bar);
+    if (options.drums!==false) {
+      assert.ok(Math.abs(e.rhythmShiftAt-e.events[0].at-at-8*bar)<1e-6);
+      assert.ok(score.events.some(ev=>ev.notes[0].kind==='hat' && ev.notes[0].open && ev.time>at+32*bar));
+    }
+    const offset=e.events[0].at-e.origin+e.studyLine[0].at;
+    for (const ev of arps) {
+      const row=e.studyLine.findLast(r=>r.at<=ev.time+offset+1e-6);
+      const note=ev.notes[0];
+      assert.ok(row.chord.tones.includes((Math.round(12*Math.log2(note.freq/score.tone))+120)%12));
+      assert.equal(note.bpm,e.kitBpm);
+    }
+  }
+});
+
+test('dotted scores require a valid tempo for each echo',()=>{
+  const {score,arps}=run('short','dotted');
+  const event=arps[0];
+  for (const bpm of [undefined,0,109,121.5,131,Infinity,'115']) {
+    assert.throws(()=>core.validateScore({...score,events:[{...event,notes:[{...event.notes[0],bpm}]}]}));
+  }
 });
