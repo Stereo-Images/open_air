@@ -12,9 +12,9 @@ This branch adds an **Arrangement** menu to the desktop player. Run this branch 
 
 | Arrangement | What to listen for | Score format |
 | --- | --- | --- |
-| Original | The existing opening, ensemble and pulse study | 61 |
-| Melody | The bell leaves a phrase unfinished and supplies the missing note later | 67 |
-| Melody + choir | A sustained voice takes the same note and opens from “oh” to “ah” as the harmony moves beneath it | 67 |
+| Original | The original bell line over the shared groove | 68 |
+| Melody | The bell leaves a phrase unfinished and supplies the missing note later | 68 |
+| Melody + choir | A sustained voice takes the same note and opens from “oh” to “ah” as the harmony moves beneath it | 68 |
 
 Choose the arrangement in the window where you press **Play**. Every new Play draws fresh seeds. For an exact comparison, use saved scores from the same ensemble recipe. Older pulse scores and recipes still play as written.
 
@@ -22,7 +22,7 @@ Both lengths keep their free opening. The planner reads its intervals and rhythm
 
 The voice comes from a synthesized vowel source. Overlapping 120–250 ms grains move through the source slowly, aligned to whole pitch periods. The shared mixer identifies the singing player as **Voice**. Its Solo and Mute controls cover the dry sound and room send. The browser generates the voice locally from the score.
 
-The experiment uses the main branch drum arrangement. Score format 67 leaves 62 through 66 available for the separate percussion work. The original Open player remains independent.
+All three arrangements use the same second-half hi-hat pattern when a drummer joins. The pattern comes from [the earlier percussion study](https://github.com/Stereo-Images/open_modular/pull/19). The kick, snare, bass and pitched parts retain their individual arrangements. The original Open player remains independent.
 
 ## The ensemble
 
@@ -54,7 +54,7 @@ Changes fade over 20 ms. Muting a pitched player fades its direct sound and stop
 
 ## Opening phrases
 
-The original arrangement uses **score format 61**. Both new arrangements use **score format 67**. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
+New performances use **score format 68**. Saved pulse and singing scores retain their earlier drum parts. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
 
 Each Long opening takes six to twelve gestures from the earlier four-part bell and organ generator. The ensemble seed determines the melodic line, supporting harmony and intervals between attacks. A separate draw can thin one later gesture to bell and organ alone. Some phrases finish before that happens.
 
@@ -92,29 +92,35 @@ Short starts with sparse offbeats and reserves sixteen bars of its single groove
 
 Long leaves the last bar of each sixteen-bar phrase in the first groove free of new drum attacks. Bells, organ and echoes continue. The second groove establishes the beat for sixteen bars before the rates begin to change. Both lengths leave a small gap in the hats at eight-bar boundaries before the transition.
 
-Over 64 beats, the kick rate falls continuously from full to half speed while the offbeat hat rate rises from full to double. The two lines move between grid points, completing 48 kicks and 96 hats. The hat strokes shorten as they accelerate. The existing motif returns at double speed over half-time kicks. Harmony, snare, echo times and bell swells keep their clocks.
+Over 64 beats, the kick rate falls continuously from full to half speed while the offbeat hat rate rises from full to double. The two lines move between grid points, completing 48 kicks and 96 hats. The hat strokes shorten as they accelerate. Harmony, snare, echo times and bell swells keep their clocks.
+
+### Second-half open hi-hats
+
+The drummer waits for both the end of the sixteen bars and the midpoint of the planned study, including time reserved for the room to decay. Until then the existing drum part plays unchanged. In Long the new pattern begins on a downbeat and gives way to the old part before recollection. Short fits a quieter, fading reply into the remaining whole beats before open space.
+
+A closed hat marks the beat. A softer open hat answers halfway through the beat, then the next closed stroke cuts it short. Quiet swung sixteenths vary the phrase. Faster performances use fewer pickups, and strokes close to a snare soften. The final stroke is closed. Separate seeded draws keep the new hats independent of the other players.
+
+With four melodic players (81, 217, 353, 489), drummer 91 and Luminous seed 42 at 121 Hz, listen around **6:23–8:51 in Long** and **1:22–1:25 in Short**. These times are measured from the start of the exported files. Other seeds choose their own timing.
 
 ## Percussion ending and subtle hat shading
 
-Both durations let the final percussion passage dissolve beneath the pitched ensemble. Across its last eight bars in Short or twelve in Long, kicks thin to occasional downbeats and stop first, snare punctuation ceases, and hats reduce to two then one quiet strike per bar. Existing sparse passages remain sparse. No new hats occur within 4.5 seconds of the nominal drum exit, leaving time for all eight existing echoes to finish naturally before the cutoff and before the final bell and organ tails.
+Both durations let the final percussion passage dissolve beneath the pitched ensemble. Kicks thin to occasional downbeats and stop first. Snare punctuation ceases. Long reduces to two then one quiet hat strike per bar and leaves the final 4.5 seconds of its nominal drum window free. In Short the brief closing reply uses progressively softer strokes and the same darkening echoes. The original drum cutoff and final bell and organ tails stay in place.
 
 The closing hat echoes gently darken from 8 kHz to 4.5 kHz while their gain fades to zero. The existing eight-repeat, 38% decay remains; no extra feedback or extra repeats are added. Elsewhere, one slow seeded 73-second cycle changes hat decay by at most ±3% and the hat low-pass cutoff by at most ±2%. Timing, pitches, chord pace and bell-swell automation are unchanged. Formats 58 onward store the shading and ending markers for matching playback and export; older scores retain their original sound.
 
 ## Drum windows and room motion
 
-The optional drummer follows the reference's seeded **110–130 BPM** passages, with tempo fixed within each passage. Its 808-style kit establishes a dry foreground against the wet bells and organ. The kick establishes quarter notes during the active grooves. Across Long’s closing recollection, it thins to half notes, then occasional downbeats, then silence. Snare punctuation stops, and hats lose density and level as the coda approaches. Closed/open metallic hats retain a remembered four-bar motif, with offbeat pickups, brief sixteenth-note flurries and deliberate holes; at most six hats sound per bar before the transition, and up to twelve after it. Occasional snare punctuation stays sparse: at most one per eight bars, with an 88% offbeat preference. Outside the transition, drum attacks use exact sixteenth-note subdivisions (thirty-seconds for doubled hats) of the same clock, with no timing jitter or triplets.
+The optional drummer follows the reference's seeded **110–130 BPM** passages, with tempo fixed within each passage. Its 808-style kit establishes a dry foreground against the wet bells and organ. The kick establishes quarter notes during the active grooves. Across Long’s closing recollection, it thins to half notes, then occasional downbeats, then silence. Snare punctuation stops, and hats lose density and level as the coda approaches. Closed/open metallic hats retain a remembered four-bar motif, with offbeat pickups, brief sixteenth-note flurries and deliberate holes; at most six hats sound per bar before the transition, and up to twelve after it. Occasional snare punctuation stays sparse: at most one per eight bars, with an 88% offbeat preference. The open and closed eighth notes stay on the beat grid. Only the light sixteenth pickups in the restored pattern swing.
 
 Long performances with a drummer add one muted three-tap snare pickup before the second rhythmic stretch. The taps occupy the last one-and-a-half beats, rise gently in level, and finish half a beat before the entry. Short performances and ordinary chord changes receive no pickup.
 
-The hats alternate fuller phrases with quieter eight-bar passages on beats two and four. In Long, the drummer varies a few bars between 48% and 76% of the way from the second groove’s entrance to the start of the fade. A short open offbeat closes on the next sixteenth. A three-stroke closed figure leans on its middle note and falls away. The seed chooses which comes first in each eight-bar phrase. Only whole bars qualify, and the drummer skips an open figure that would land on the snare.
-
-The middle of the second groove varies the hat pattern. Both hat sounds and their echoes stay at 70% of their earlier level. The ride remains silent.
+Both hat sounds and their echoes stay at 70% of their earlier level. The ride remains silent.
 
 The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its upper body harmonics are reduced, and a separate damper fades the sustained body out within **300 ms**. The independent **12 ms** attack retains its level and shape, so the pulse stays defined while the body is quieter, darker and shorter. Its existing **6 dB** dry lift remains. Hats gain **14 dB** on their dry path, a brief **6 ms** body shoulder and a small seeded noise component alongside the six-oscillator metallic bank; their high-pass opens to **5.5 kHz**. The shared kit compressor is removed for new performances so the kick does not duck the hat attacks. Gentle saturation still rounds the combined kit peaks.
 
 Eight alternating hat echoes retain their dotted-eighth timing and 38% feedback-equivalent decay. They branch before the new dry gains, making the immediate hits more prominent relative to their echoes. The drummer's **0–100%** level controls the whole kit and echoes together over a **20 ms** ramp. Without a drummer, the pitched ensemble continues alone.
 
-Formats 59–61 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
+Formats 59–61, 67 and 68 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
 
 Dry hats retain the slow 40–80 second drift around 10 kHz with Q 0.65.
 
@@ -124,7 +130,7 @@ Expand **Keep a performance** in a player to save the captured ensemble score, l
 
 Exports are **44.1 kHz, 16-bit stereo WAV**. Rendering retains the complete room, trimming only final padding below −80 dBFS with at least two seconds beyond the dry notes and the last above-threshold sample. Interior gaps are never trimmed. Supported browsers schedule long exports in small batches and release finished voices. Browsers without offline suspension schedule the score upfront; long exports still require substantial memory.
 
-Saved formats **1–18 and 22–61** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
+Saved formats **1–18, 22–61 and 67** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
 
 ## Running locally
 
