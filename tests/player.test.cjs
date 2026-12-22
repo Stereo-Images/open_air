@@ -2427,10 +2427,10 @@ test('format-51 restores the exact format-49 bell, organ, bass, drums and room a
  assert.deepEqual(renders[1],renders[0]);
 });
 
-for(const version of [59,60,61,67,68,69]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
+for(const version of [59,60,61,67,68,69,70]) test('format '+version+' renders the same opening live and offline with the fixed spectral room',async()=>{
  const core=require('../modular-core');
  const Planner = {59:core.OpeningStudyEnsemble,60:core.FreeStudyEnsemble,61:core.PulseStudyEnsemble,
-   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble}[version];
+   67:core.SingingStudyEnsemble,68:core.OpenHatStudyEnsemble,69:core.ArpeggioStudyEnsemble,70:core.CathedralStudyEnsemble}[version];
  const ensemble=new Planner({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++) ensemble.join('w'+i,{seed:81+i*136,length:'long',now:0});
  for(let i=0;i<194;i++) ensemble.plan(i/5);
@@ -2488,14 +2488,15 @@ test('a single pitched vowel is seeded, windowed and follows the performing mix 
   assert.deepEqual(sources()[1].buffer.getChannelData(0),l);
 });
 
-for (const organ of [false,true]) test((organ?'organ':'saw')+' arpeggio shares its tuning, filtered voice and envelope across live and WAV',async()=>{
+for (const voice of ['organ','saw','cathedral','cathedral legato']) test(voice+' arpeggio shares its tuning, filtered voice and envelope across live and WAV',async()=>{
+  const organ=voice==='organ', cathedral=voice.startsWith('cathedral'), version=cathedral?70:69;
   const live=modularAudioHarness(), offline=modularAudioHarness(), audio=live.sandbox.OpenModularAudio;
-  const note={kind:'arpeggio',freq:363,duration:.85,volume:.018,cutoff:1245,pan:-.18,legato:true,
+  const note={kind:'arpeggio',freq:363,duration:.85,volume:.018,cutoff:1245,pan:-.18,legato:voice!=='cathedral',
     ...(organ?{organ:true}:{})};
   const event={time:1,performer:'arpeggio',seed:123,notes:[note],
     spectralMotion:{seed:42,clock:1,level:0,target:0}};
-  const score={format:'open-modular',seed:42,version:69,tone:121,events:[event]};
-  await audio.start(42,69);
+  const score={format:'open-modular',seed:42,version,tone:121,events:[event]};
+  await audio.start(42,version);
   const mix=audible=>audio.setMix([{id:'arpeggio',kind:'arpeggio',audible,mode:audible?null:'mute'}]);
   mix(true);
   assert.ok(audio.scheduleBatch([{...event,at:1}]));
@@ -2514,6 +2515,26 @@ for (const organ of [false,true]) test((organ?'organ':'saw')+' arpeggio shares i
   }
   for(const s of out.suspensions){out.currentTime=s.time;s.resolve();await new Promise(resolve=>setImmediate(resolve));}
   assert.deepEqual(voiceControls(ctx),voiceControls(out));
+  if (cathedral) for (const context of [ctx,out]) {
+    const osc=context.nodes.find(n=>n.kind==='oscillator' && n.frequency.value===note.freq);
+    const [shade]=osc.connections,[edge]=shade.connections,[shelf]=edge.connections,[amp]=shelf.connections;
+    assert.equal(shelf.type,'highshelf');
+    assert.equal(shelf.frequency.value,1850);
+    assert.equal(shelf.gain.value,2.3);
+    assert.deepEqual(amp.gain.events[1],['ramp',note.volume,1+(note.legato ? .006 : .004)]);
+    const dry=amp.connections.find(n=>n.kind==='panner');
+    const afterPan=dry.connections[0];
+    if (!note.legato) assert.equal(afterPan.gain.value,1.55);
+    if(context===ctx) assert.equal(note.legato ? afterPan : afterPan.connections[0],channel.dry);
+    const filter=amp.connections.find(n=>n.type==='highpass');
+    assert.equal(filter.frequency.value,215);
+    assert.deepEqual(filter.connections.map(n=>n.delayTime.value),[.035,.055,.087]);
+    const [pre,left,right]=filter.connections;
+    assert.ok(left.connections[0].pan.value*right.connections[0].pan.value<0);
+    const [send]=pre.connections;
+    assert.equal(send.gain.value,1.32);
+    if(context===ctx) assert.ok(send.connections.includes(channel.wet));
+  }
   mix(false);
   for (const p of [channel.dry,channel.wet]) assert.equal(p.gain.events.at(-1)[1],0);
   out.resolve(audioBuffer([new Float32Array(20),new Float32Array(20)]));await pending;

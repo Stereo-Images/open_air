@@ -1501,19 +1501,38 @@
     return buffer;
   }
 
+  // The dry attack stays close. Two quiet reflections reach opposite
+  // sides before the long shared room takes over. Filter the send only
+  // so that low notes do not continually excite the bottom of the room.
+  function cathedralSend(own, ctx, input, destination, wetSend) {
+    const high=own(ctx.createBiquadFilter());
+    high.type='highpass';high.frequency.value=215;high.Q.value=-3;
+    input.connect(high);
+    const pre=own(ctx.createDelay(.12)), send=own(ctx.createGain());
+    pre.delayTime.value=.035;
+    send.gain.value=1.32;
+    high.connect(pre);pre.connect(send);send.connect(wetSend);
+    for (const [delay,side,amount] of [[.055,.79,.16],[.087,-.72,.12]]) {
+      const wall=own(ctx.createDelay(.12)), pan=own(ctx.createStereoPanner()), level=own(ctx.createGain());
+      wall.delayTime.value=delay;pan.pan.value=side;level.gain.value=amount;
+      high.connect(wall);wall.connect(pan);pan.connect(level);
+      level.connect(destination);level.connect(send);
+    }
+  }
+
   function arpeggioAttack(note) {
+    if (note.cathedral) return note.legato ? .006 : .004;
     return Math.min(note.legato ? .098 : .047,note.duration*.25);
   }
 
-  // One fixed-pitch saw. Two gentle low-passes give the bow a softer
-  // attack, then let the overtone balance darken independently of gain.
+  // One fixed-pitch saw with independent timbre and amplitude envelopes.
   function scheduleArpeggio(ctx, destination, wetSend, note, time) {
     if (!note.volume) return;
     const nodes=[], own=node=>{nodes.push(trackNode(ctx,node));return node;};
     try {
       const saw=own(ctx.createOscillator()), amp=own(ctx.createGain());
       const shade=own(ctx.createBiquadFilter()), edge=own(ctx.createBiquadFilter());
-      const pan=own(ctx.createStereoPanner()), send=own(ctx.createGain());
+      const pan=own(ctx.createStereoPanner());
       const end=time+note.duration, peak=time+arpeggioAttack(note);
       saw.type='sawtooth';
       saw.frequency.value=note.freq;
@@ -1525,14 +1544,30 @@
       edge.frequency.value=note.cutoff*1.18;
       amp.gain.setValueAtTime(0,time);
       amp.gain.linearRampToValueAtTime(note.volume,peak);
-      amp.gain.exponentialRampToValueAtTime(note.volume*(note.legato ? .61 : .36)+1e-8,time+note.duration*.62);
+      const sustain=note.cathedral ? (note.legato ? .36 : .16) : (note.legato ? .61 : .36);
+      amp.gain.exponentialRampToValueAtTime(note.volume*sustain+1e-8,time+note.duration*.62);
       amp.gain.linearRampToValueAtTime(0,end);
       pan.pan.value=note.pan;
-      send.gain.value=.29;
-      saw.connect(shade);shade.connect(edge);edge.connect(amp);amp.connect(pan);
-      pan.connect(destination);pan.connect(send);send.connect(wetSend);
+      saw.connect(shade);shade.connect(edge);
+      if (note.cathedral) {
+        const shelf=own(ctx.createBiquadFilter());
+        shelf.type='highshelf';shelf.frequency.value=1850;shelf.gain.value=2.3;
+        edge.connect(shelf);shelf.connect(amp);
+        cathedralSend(own,ctx,amp,destination,wetSend);
+      } else {
+        const send=own(ctx.createGain());
+        send.gain.value=.29;
+        edge.connect(amp);pan.connect(send);send.connect(wetSend);
+      }
+      amp.connect(pan);
+      if (note.cathedral && !note.legato) {
+        // Bring out the short lower answers without raising the room.
+        const pluck=own(ctx.createGain());
+        pluck.gain.value=1.55;
+        pan.connect(pluck);pluck.connect(destination);
+      } else pan.connect(destination);
       saw.start(time);saw.stop(end);
-      registerVoice(ctx,nodes,end);
+      registerVoice(ctx,nodes,end+(note.cathedral ? .09 : 0));
     } catch (error) {
       for (const node of nodes) {
         try {node.stop?.(time);} catch {}
@@ -2468,8 +2503,9 @@
       const snarePickup = version >= 54 && event.snarePickup === true;
       const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
       const fixedRoom = version >= 59;
-      const singing = version===67 || version===68 || version===69;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69].includes(version);
+      const cathedral = version===70;
+      const singing = version===67 || version===68 || version===69 || cathedral;
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2482,7 +2518,7 @@
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
       return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
         if (note.kind==='arpeggio') {
-          if (!note.organ) return {...note,time};
+          if (!note.organ) return cathedral ? {...note,time,cathedral:true} : {...note,time};
           // Share the existing organ registration and effects. Only shorten
           // the key action so the line speaks within a half-beat.
           const attack=arpeggioAttack(note);

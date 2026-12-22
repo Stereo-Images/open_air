@@ -15,8 +15,9 @@ This branch adds an **Arrangement** menu to the desktop player. Run this branch 
 | Original | The original bell line over the shared groove | 68 |
 | Melody | The bell leaves a phrase unfinished and supplies the missing note later | 68 |
 | Melody + choir | A sustained voice takes the same note and opens from “oh” to “ah” as the harmony moves beneath it | 68 |
-| Melody + choir + saw arpeggio | A filtered sawtooth plays the moving line | 69 |
-| Melody + choir + organ arpeggio | The same line uses the organ registration with a shorter touch | 69 |
+| **Melody + choir + cathedral saw** | A bright two-bar figure leaves a long chord hanging in the room | 70 |
+| Melody + choir + soft saw | The earlier line with a softer attack | 69 |
+| Melody + choir + organ arpeggio | The same earlier line with the organ registration | 69 |
 
 Choose the arrangement in the window where you press **Play**. Every new Play draws fresh seeds. For an exact comparison, use saved scores from the same ensemble recipe. Older pulse scores and recipes still play as written.
 
@@ -26,15 +27,19 @@ The voice comes from a synthesized vowel source. Overlapping 120–250 ms grains
 
 All arrangements use the same second-half hi-hat pattern when a drummer joins. The pattern comes from [the earlier percussion study](https://github.com/Stereo-Images/open_modular/pull/19). The original Open player remains independent.
 
-### Two arpeggio sounds
+### The arpeggio
 
-**Melody + choir** remains the default. Choose either arpeggio arrangement before pressing Play. Both add the same notes to the choir score. A separate **Arpeggio** row appears in the live mix during the performance. Use Solo or Mute to hear what the line contributes.
+**Melody + choir + cathedral saw** is the default on this branch. In either length, use **Solo** or **Mute** on the **Arpeggio** row to hear how the line fits the same performance. The arpeggio has its own random stream. The bell, organs, bass, voice and kit keep their original parts.
 
-The upper notes follow the contour of the opening bells. Shorter notes move underneath them. Where possible, a pitch shared by two chords rings across the change. The answer reads the opening contour backwards. The saw stays in tune while two low-pass filters soften its edge. The organ uses the ensemble's six harmonics and effects, with a quicker attack and release. Both feed the same room.
+An upper accent rings out, then a few low notes answer. The first two bars of the main Long passage leave room between the accents. A two-bar pattern of short runs then settles in. Eighth notes sit with the hats, sixteenth-note pickups fall slightly late, and the second half of every eighth bar opens up for the reverb. The upper line follows the contour of the opening bells and traces it backwards after the voice. The planner chooses notes from the current chord and lets a shared upper note ring over a change.
+
+One sawtooth stays at the written pitch. It reaches full level in 4 ms on the short notes and 6 ms on the longer upper notes. Two low-pass filters soften the edge, and a high shelf adds 2.3 dB above 1.85 kHz. The short replies get an extra 3.8 dB on the dry path so their rhythm comes through.
+
+A 215 Hz high-pass keeps bass out of the reverb send. The send has 35 ms of extra pre-delay and feeds the existing 25-second room. Two quiet reflections arrive on opposite sides at 55 and 87 ms. These changes apply only to the cathedral saw.
 
 In Long a brief phrase can fill an early bell rest. The main line waits through the sixteen-bar change and four bars of the new groove. It leaves room for the sung entrance, then returns. Short fits two smaller phrases around the open hats. Both lengths keep the free opening and coda clear. This part also works without drums.
 
-For Luminous seed 42 at 121 Hz with four players (81, 217, 353, 489) and drummer 91, compare **6:39–6:53** in Long and **1:26–1:35** in Short. Other seeds follow their own opening contours, harmony and timing.
+For Luminous seed 42 at 121 Hz with four players (81, 217, 353, 489) and drummer 91, listen at **6:31–7:05** in Long. The saw stops near 7:00 and the room carries the last chord into the vocal entrance. In Short it enters at **1:07** and **1:26**. Other seeds follow their own opening contours, harmony and timing.
 
 ## The ensemble
 
@@ -66,7 +71,7 @@ Changes fade over 20 ms. Muting a pitched player fades its direct sound and stop
 
 ## Opening phrases
 
-The original three arrangements use **score format 68**. Arpeggio arrangements use **69**. Saved pulse and singing scores retain their earlier drum parts. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
+The cathedral saw uses **score format 70**. Soft saw and organ arpeggios retain **69**, and the three arrangements without arpeggios retain **68**. Saved pulse and singing scores retain their earlier drum parts. The public project version remains **v0.1.0**. The opening has its own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
 
 Each Long opening takes six to twelve gestures from the earlier four-part bell and organ generator. The ensemble seed determines the melodic line, supporting harmony and intervals between attacks. A separate draw can thin one later gesture to bell and organ alone. Some phrases finish before that happens.
 
@@ -132,7 +137,7 @@ The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its uppe
 
 Eight alternating hat echoes retain their dotted-eighth timing and 38% feedback-equivalent decay. They branch before the new dry gains, making the immediate hits more prominent relative to their echoes. The drummer's **0–100%** level controls the whole kit and echoes together over a **20 ms** ramp. Without a drummer, the pitched ensemble continues alone.
 
-Formats 59–61 and 67–69 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
+Formats 59–61 and 67–70 use a fixed 4.2 kHz low-pass on the 25-second spectral room return. Formats 41–58 keep the drum-responsive wet filter.
 
 Dry hats retain the slow 40–80 second drift around 10 kHz with Q 0.65.
 

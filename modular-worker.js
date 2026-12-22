@@ -1,6 +1,6 @@
 /* A shared conductor, with one explicitly started audio host for every voice. */
 "use strict";
-importScripts("modular-core.js?v=modular-84");
+importScripts("modular-core.js?v=modular-85");
 const { ArpeggioStudyEnsemble, OpenHatStudyEnsemble, clock } = OpenModular;
 const clients = new Map();
 let ensemble = null, host = null, nextId = 0, lastState = 0, performanceLength = null, performanceRecipe = null;
@@ -95,7 +95,8 @@ self.onconnect = ({ ports: [port] }) => {
           if (!players.some(c => c === client)) throw Error("This player is not ready.");
           if(client.config.role==='drummer')throw Error('Press Play in a melodic player to start the ensemble.');
           if (players.filter(p=>p.config.role!=='drummer').length > OpenModular.MAX_MEMBERS) throw Error("Open at most eight player windows in this room.");
-          const Planner = ['arpeggio','organ-arp'].includes(data.arrangement) ? ArpeggioStudyEnsemble : OpenHatStudyEnsemble;
+          const Planner = data.arrangement==='cathedral' ? OpenModular.CathedralStudyEnsemble :
+            ['arpeggio','organ-arp'].includes(data.arrangement) ? ArpeggioStudyEnsemble : OpenHatStudyEnsemble;
           ensemble = new Planner({ seed: data.seed >>> 0, tone: data.tone, now, arrangement:data.arrangement });
           host = client.id;
           performanceLength = client.config.length;
