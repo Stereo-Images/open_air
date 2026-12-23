@@ -38,16 +38,16 @@ test('no-ride recipes, polling and roster changes preserve all remaining events'
 
 test('new scores reject a ride while historical gentle-bell scores keep their exact sound controls',()=>{
  const prior=run(make(42,'long',4,121,core.ReferenceVoicingStudyEnsemble));
- assert.throws(()=>core.validateScore({...prior,version:51}),/supported Open Modular score/);
+ assert.throws(()=>core.validateScore({...prior,version:51}),/supported Open Five score/);
  const old={module:{exports:{}}};vm.runInNewContext(execFileSync('git',['show','f77a86cfd01122c6001f02105a13badd09808e88:modular-core.js'],{encoding:'utf8'}),old);
  for(const length of ['short','long'])assert.equal(
   JSON.stringify(run(make(42,length,4,121,core.GentleBellStudyEnsemble))),
   JSON.stringify(run(make(42,length,4,121,old.module.exports.GentleBellStudyEnsemble))));
 });
 
-for (const [arrangement,length] of [[undefined,'long'],['arpeggio','long'],['organ-arp','long'],['cathedral','long'],['cathedral','short']])
+for (const [arrangement,length] of [[undefined,'long'],['arpeggio','long'],['organ-arp','long'],['cathedral','long'],['cathedral','short'],['cathedral-ah','long'],['cathedral-ah','short'],['layered-ah','short'],['layered-ah','long']])
 test('ordinary Play generates Luminous through the shared worker for '+length+' with '+(arrangement || 'legacy arrangement'),()=>{
- const cathedral=arrangement==='cathedral',arc=cathedral && length==='short';
+ const layered=arrangement==='layered-ah', ah=arrangement==='cathedral-ah', cathedral=layered || ah || arrangement==='cathedral',arc=cathedral && length==='short';
  let now=0,tick;const draws=[81,217,353,489,91],scope={
   self:{},performance:{timeOrigin:0,now:()=>now*1000},Uint32Array,structuredClone,
   crypto:{getRandomValues(a){assert.ok(draws.length);a[0]=draws.shift();return a;}},
@@ -71,7 +71,7 @@ test('ordinary Play generates Luminous through the shared worker for '+length+' 
  // Only window names differ between a real room and the saved export recipe.
  const names=new Map([...recipe.players.map((p,i)=>[p.id,'w'+i]),[recipe.drummer.id,'d']]);
  const normalized=core.validateScore({...score,events:score.events.map(e=>({...e,performer:names.get(e.performer)??e.performer}))});
- assert.equal(normalized.version,arc?73:cathedral?74:arrangement?69:68);
+ assert.equal(normalized.version,layered ? (arc?77:78) : ah ? (arc?75:76) : arc?73:cathedral?74:arrangement?69:68);
  const Planner=arc?core.ArrivalStudyEnsemble:cathedral?core.ConnectedStudyEnsemble:arrangement?core.ArpeggioStudyEnsemble:core.OpenHatStudyEnsemble;
  assert.deepEqual(normalized,run(make(42,length,4,121,Planner,true,arrangement)));
 });

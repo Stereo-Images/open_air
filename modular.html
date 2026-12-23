@@ -3,16 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Open Modular — Player</title>
-  <meta name="description" content="Low bell phrases, soft organ chords, bass, and intermittent percussion." />
+  <title>Open Five — Player</title>
+  <meta name="description" content="A generative electronic quintet by Aaron Koppel. Bells, organ, bass, voice and drums play ambient techno with microhouse flourishes." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Open Five" />
+  <meta property="og:title" content="Open Five — Player" />
+  <meta property="og:description" content="A generative electronic quintet by Aaron Koppel. Bells, organ, bass, voice and drums play ambient techno with microhouse flourishes." />
+  <meta property="og:url" content="https://stereo-images.github.io/open_modular/modular.html" />
+  <meta property="og:image" content="https://stereo-images.github.io/open_modular/social-preview.png?v=five" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Open Five by Aaron Koppel. Ambient techno with microhouse flourishes." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Open Five — Player" />
+  <meta name="twitter:description" content="A generative electronic quintet by Aaron Koppel. Bells, organ, bass, voice and drums play ambient techno with microhouse flourishes." />
+  <meta name="twitter:image" content="https://stereo-images.github.io/open_modular/social-preview.png?v=five" />
+  <meta name="twitter:image:alt" content="Open Five by Aaron Koppel. Ambient techno with microhouse flourishes." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="style.css?v=modular-10" />
+  <link rel="stylesheet" href="style.css?v=five-95" />
 </head>
 <body class="player modular" data-modular="true">
   <main class="shell" aria-labelledby="modularTitle">
-    <h1 id="modularTitle" class="title-style">Open</h1>
-    <p class="modular-subtitle">Modular</p>
-    <p class="modular-intro">Bell phrases drift.<br />Soft organ chords linger.</p>
+    <h1 id="modularTitle" class="title-style">Open Five</h1>
+    <p class="modular-subtitle" hidden>Drummer</p>
+    <p class="modular-intro">Bells, organ, bass, voice and drums.<br />Ambient techno with microhouse flourishes.</p>
     <section aria-label="Ensemble controls" class="modular-controls">
       <div class="modular-settings">
         <div class="form-group">
@@ -29,16 +44,18 @@
         <div class="form-group" style="grid-column:1/-1">
           <label for="arrangement">Arrangement</label>
           <select id="arrangement">
+            <option value="layered-ah" selected>Layered ah + dotted delay</option>
+            <option value="cathedral-ah">Vocal ah + dotted delay</option>
+            <option value="cathedral">Cathedral saw + dotted delay</option>
             <option value="original">Original</option>
             <option value="melody">Melody</option>
             <option value="choir">Melody + choir</option>
-            <option value="cathedral" selected>Cathedral saw + dotted delay</option>
             <option value="arpeggio">Melody + choir + soft saw</option>
             <option value="organ-arp">Melody + choir + organ arpeggio</option>
           </select>
         </div>
       </div>
-      <p class="revisit-help modular-setting-help"><span id="modularLengthHelp">Set each length before playing.</span> <span id="modularRootHelp">The window where you press Play sets the root and arrangement.</span></p>
+      <p class="revisit-help modular-setting-help"><span id="modularLengthHelp">Set the length in each window.</span> <span id="modularRootHelp">Press Play where you chose the root and arrangement.</span></p>
       <div class="modular-actions">
         <button id="modularPlay" class="btn" type="button" disabled>Play</button>
         <button id="modularStop" class="btn" type="button" disabled>Stop</button>
@@ -68,14 +85,14 @@
         <button id="addWindow" class="btn" type="button" disabled>Add a window</button>
       </div>
       <p id="ensembleStatus" class="revisit-help" role="status" aria-live="polite">Connecting…</p>
-      <p id="windowStatus" class="revisit-help" role="status" aria-live="polite">Open your players, then press Play once to start them together.</p>
+      <p id="windowStatus" class="revisit-help" role="status" aria-live="polite">For the full quintet, open four melodic windows and add a drummer.</p>
       <p id="audioHostStatus" class="revisit-help">One Play starts all open players in this room.</p>
       <a id="popupFallback" class="modular-link" target="_blank" rel="noopener" hidden>Open another window</a>
     </section>
     <details class="revisit modular-scores">
       <summary>Keep a performance</summary>
       <div class="revisit-content">
-        <p class="revisit-help">Save the ensemble’s last 30 minutes of played notes, including every voice and drummer level changes. Full performance export generates a fresh complete arrangement for the currently participating group, including the drummer at its current level: Short about 2–3 minutes, Long 10–15 minutes, including the full room decay. Saved scores keep every voice, FM envelope, stereo position, and full reverb tail.</p>
+        <p class="revisit-help">Save up to 30 minutes of played notes, including changes to the drummer level. Choose <strong>Generate full performance WAV</strong> to render the entire piece with the current players and settings. Short lasts about 2–3 minutes and Long about 10–15 minutes, including the room decay.</p>
         <button id="saveScore" type="button" class="btn" disabled>Save ensemble score</button>
         <button id="exportEnsemble" type="button" class="btn" disabled>Generate full performance WAV</button>
         <label for="loadScore">Load an ensemble score</label>
@@ -87,13 +104,13 @@
         <p id="replayStatus" class="revisit-help" role="status" aria-live="polite"></p>
       </div>
     </details>
-    <p class="modular-help revisit-help">Use the same desktop browser and website for every window. Up to eight melodic players take turns as one lead bell and up to three softer organ voices, with automatic bass. An optional separate drummer adds intermittent kick, hi-hats and snare at 110–130 BPM. Every voice follows the shared beat; each passage keeps a steady tempo. Stop ends the whole ensemble.</p>
-    <nav class="modular-nav" aria-label="Player navigation"><a id="openPage" href="index.html">Open page</a></nav>
+    <p class="modular-help revisit-help">Use the same desktop browser for every window. One player can start alone. Add windows for organ and automatic bass. Up to eight players share the melodic parts. Use <strong>Voice</strong> to solo or mute the sung arpeggio. Choose <strong>Add drummer</strong> for kick, hi-hats and snare. <strong>Stop</strong> ends the whole performance.</p>
+    <nav class="modular-nav" aria-label="Player navigation"><a id="openPage" href="index.html">Open Five home</a></nav>
     <div id="playerStatus" class="sr-only" aria-live="polite"></div>
     <footer id="credits"><div>By Aaron Koppel</div><div>Stereo Images, 2026</div></footer>
   </main>
-  <script src="modular-core.js?v=modular-91"></script>
-  <script src="player.js?v=modular-91"></script>
-  <script src="modular-ui.js?v=modular-91"></script>
+  <script src="modular-core.js?v=five-95"></script>
+  <script src="player.js?v=five-95"></script>
+  <script src="modular-ui.js?v=five-95"></script>
 </body>
 </html>

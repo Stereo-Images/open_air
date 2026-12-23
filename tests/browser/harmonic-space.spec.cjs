@@ -185,7 +185,7 @@ test('a fifth player participates in shared variable-density blocks without doub
     await expect(page.locator('#modularPlay')).toBeEnabled();pages.push(page);
   }
   await pages[0].locator('#modularPlay').click();
-  for(const page of pages)await expect(page.locator('#ensembleStatus')).toHaveText('5 voices · 121 Hz');
+  for(const page of pages)await expect(page.locator('#ensembleStatus')).toHaveText('5 players · 121 Hz');
   // Read one conductor snapshot, rather than separate UI reads across a boundary.
   await expect.poll(()=>pages[0].evaluate(()=>blockStates.at(-1)?.members.filter(m=>m.role!=='Resting'&&m.frequency).length??0)).toBeGreaterThanOrEqual(2);
   const state=await pages[0].evaluate(()=>blockStates.at(-1)),active=state.members.filter(m=>m.role!=='Resting'&&m.frequency);

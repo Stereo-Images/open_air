@@ -1,4 +1,4 @@
-/* Open Modular — shared chord blocks and retained historical tail handoffs.
+/* Open Five — shared chord blocks and retained historical tail handoffs.
  * Pure composition and score validation; used by the shared worker and tests.
  * This has its own score version and does not change solo engines 1 or 3. */
 (function(root) {
@@ -4695,7 +4695,7 @@
     ];
     function phrase(start, stop, gain, { reverse=false, sparse=false, beat=groove.beat, part } = {}) {
       if (stop-start < 4*beat) return;
-      if (study.arrangement==='cathedral') {
+      if (['cathedral','cathedral-ah','layered-ah'].includes(study.arrangement)) {
         const frame=cues && archFrame(rows,cues,start,stop,beat,part,statement);
         if (cues && !frame) return;
         if (study.sawLines) {
@@ -4808,6 +4808,7 @@
         if (this instanceof DottedStudyEnsemble && this.form.short) shortRefrain(this);
         else arpeggioPhrases(this);
         if (this.sawLines) connectSaw(this);
+        if (this.arrangement==='layered-ah') splitAhLine(this);
         this.arpScored=true;
       }
       return this.dispatchArpeggio(result,now);
@@ -5029,13 +5030,48 @@
     }
   }
 
+  // One singer steps out of unison at selected phrase endings. Leave
+  // the fast replies and the last note of Short on the original pitch.
+  function splitAhLine(study) {
+    const rows=study.studyLine;
+    // Held-note positions for the introduction, verses and chorus repeats.
+    const parts=[[2],[1],[],[3,4,7],[3],[0,1,3,4,5,7],[],[],[0,1,3,4,5,6]];
+    let last;
+    for (const [index,row] of rows.entries()) {
+      const held=(row.arpeggio || []).filter(a=>a.note.legato);
+      for (const [i,{note,offset,seed}] of held.entries()) {
+        const beat=60/note.bpm;
+        if (note.duration<beat) continue;
+        if (study.form.short) {
+          if (!parts[index]?.includes(i) || (index===rows.length-1 && i===held.length-1)) continue;
+        } else if (note.duration<1.55*beat || (note.duration<3*beat && seed%3===0)) continue;
+        const pitch=Math.round(12*Math.log2(note.freq/study.tone));
+        const end=row.at+offset+note.duration;
+        const choices=[-3,-4,-5,-7,-8,-9,3,4,5,7].map(i=>pitch+i).filter(p=>{
+          const hz=study.tone*2**(p/12);
+          if (hz<168 || hz>395 || !row.chord.tones.includes(pc(p))) return false;
+          for(let j=index+1;j<rows.length && rows[j].at<end-1e-6;j++) {
+            if (!rows[j].chord.tones.includes(pc(p))) return false;
+          }
+          return true;
+        });
+        if (!choices.length) continue;
+        // Prefer thirds and common tones in the lower register.
+        const cost=p=>Math.abs(Math.abs(p-pitch)-3.5)+(p>pitch?2.8:0)+.3*Math.abs(p-(last??pitch-4));
+        last=choices.reduce((a,b)=>cost(a)<=cost(b)?a:b);
+        note.answerHz=study.tone*2**(last/12);
+      }
+    }
+  }
+
   class ConnectedStudyEnsemble extends DottedStudyEnsemble {
     constructor(options) {
       super(options);
+      if (['cathedral-ah','layered-ah'].includes(options.arrangement)) this.arrangement=options.arrangement;
       this.sawLines=[];
     }
     exportRecipe(){return {...super.exportRecipe(),planner:'connected-study'};}
-    snapshot(now){return {...super.snapshot(now),version:74};}
+    snapshot(now){return {...super.snapshot(now),version:this.arrangement==='layered-ah'?78:this.arrangement==='cathedral-ah'?76:74};}
   }
 
 
@@ -5262,6 +5298,7 @@
   class ArrivalStudyEnsemble extends ArcStudyEnsemble {
     constructor(options) {
       super(options);
+      if (['cathedral-ah','layered-ah'].includes(options.arrangement)) this.arrangement=options.arrangement;
       const opening=this.studyLine[0], beat=opening.beat;
       // Let the bell and organ speak alone for two bars. The saw answers
       // with three pitches from the chorus, then joins the original figure.
@@ -5274,6 +5311,7 @@
           duration:[2,1.5,1.1][i]*beat,volume:note.volume*[.65,.73,.8][i]}};
       });
       opening.arpeggio=[...answer,...opening.arpeggio.filter(a=>a.offset>=16*beat)];
+      if (this.arrangement==='layered-ah') splitAhLine(this);
     }
     makeBlock(at) {
       const events=super.makeBlock(at);
@@ -5311,6 +5349,7 @@
       if (index<3) hit(.5,'hat',.045,.25);
     }
     exportRecipe(){return {...super.exportRecipe(),planner:'arrival-study'};}
+    snapshot(now){return {...super.snapshot(now),version:this.arrangement==='layered-ah'?77:this.arrangement==='cathedral-ah'?75:73};}
   }
 
   class GranularLeadOrganEnsemble extends ScaleLeadOrganEnsemble {
@@ -5378,10 +5417,10 @@
   }
   function validateScore(input) { return validateScoreInternal(input); }
   function validateScoreInternal(input, arrangementVersion = 0) {
-    const fail = () => { throw Error("This is not a supported Open Modular score."); };
+    const fail = () => { throw Error("Choose a supported Open Five score."); };
     const number = (n, min, max) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
     const seed = n => number(n, 0, 4294967295) && Number.isInteger(n);
-    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 67, 68, 69, 70, 71, 73, 74].includes(input?.version)) {
+    if ([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 67, 68, 69, 70, 71, 73, 74, 75, 76, 77, 78].includes(input?.version)) {
       const clean = validateScoreInternal({ ...input, version: input.version >= 42 ? 37 : 36 }, input.version);
       if (input.version >= 51 && clean.events.some(event => event.notes.some(note => note.kind === 'ride'))) fail();
       return { ...clean, version: input.version, events: clean.events.map((event, index) => {
@@ -5483,14 +5522,17 @@
         if (arpeggio && n?.kind === 'arpeggio') {
           if (e.performer!=='arpeggio' || e.notes.length!==1 || ++arpCount>400 ||
               e.time-lastArp < (cathedral ? .10 : .20) || !number(n.freq,165,570) ||
-              !number(n.duration,cathedral ? .10 : .18,arrangementVersion===74 && n.legato ? 5.5 : 1.25) || !number(n.volume,0,.028) ||
+              !number(n.duration,cathedral ? .10 : .18,(arrangementVersion===74 || arrangementVersion===76 || arrangementVersion===78) && n.legato ? 5.5 : 1.25) || !number(n.volume,0,.028) ||
               !number(n.cutoff,690,cathedral ? 2250 : 1600) || !number(n.pan,-.35,.35) ||
               (arrangementVersion>=73 && (!Number.isInteger(n.bpm) || !number(n.bpm,110,130))) ||
               typeof n.legato!=='boolean' || (n.organ!==undefined && (cathedral || n.organ!==true))) fail();
+          if (n.answerHz!==undefined && (arrangementVersion<77 || !n.legato ||
+              !number(n.answerHz,168,395) || n.duration<60/n.bpm)) fail();
           lastArp=e.time;
           return {kind:'arpeggio',freq:n.freq,duration:n.duration,volume:n.volume,
             cutoff:n.cutoff,pan:n.pan,legato:n.legato,...(n.organ?{organ:true}:{}),
-            ...(arrangementVersion>=73 ? {bpm:n.bpm} : {})};
+            ...(arrangementVersion>=73 ? {bpm:n.bpm} : {}),
+            ...(n.answerHz!==undefined ? {answerHz:n.answerHz} : {})};
         }
         if (singing && n?.kind === 'vowel') {
           if (e.notes.length!==1 || n.part!=='answer' || ++vowels>1 ||

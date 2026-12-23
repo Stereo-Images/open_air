@@ -1,6 +1,6 @@
 # Luminous harmony and native percussion
 
-This experimental format-27 arrangement keeps the existing player controls and saved-score loading. It replaces the active arrangement with held upper bells and delayed, compatible bass pivots. Historical formats, including the format-23 melodic bell-and-organ arrangement and format-26 phrase arrangement, retain their planners. It is a new arrangement, not an exact recreation of the previous four-window recording.
+These notes describe format 27. See the [Open Five guide](../README.md) for current arrangements. Format 27 uses held upper bells and delayed, compatible bass pivots. Historical formats, including the format-23 melodic bell-and-organ arrangement and format-26 phrase arrangement, retain their planners. It is a new arrangement, not an exact recreation of the previous four-window recording.
 
 The drum clock belongs to the shared ensemble scheduler. It does not run in a separate timer or independently in each window. A dedicated seeded rhythm stream supplies every window, hit, micro-rest and velocity. The score records every hit; the live renderer and OfflineAudioContext use the same native synthesis. Native WAV export remains available. MP3 previews are converted from the WAV afterward; this change does not add a browser MP3 encoder.
 

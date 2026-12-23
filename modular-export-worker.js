@@ -1,6 +1,6 @@
 /* Compose away from the live coordinator and audio/UI threads. */
 "use strict";
-importScripts("modular-core.js?v=modular-91");
+importScripts("modular-core.js?v=five-95");
 self.onmessage = ({ data }) => {
   try {
     // Historical handoffs reserve a closing minute; blocks reserve the final room tail.
@@ -69,7 +69,9 @@ self.onmessage = ({ data }) => {
     const included = events.filter(e => e.at <= 1800);
     if(steady || seededTempo || kit808 || responsive || groove || dynamic || straight || faster || separate || structured || harmonic || dub || moving || reference || warm || foreground || muted || climate || warmArc || referenceVoicing || gentleBell || noRide || quietHat || bloom || pickup || hatVariation || bellSwell || rhythmShift || residue) included.sort((a,b)=>a.at-b.at||a.id-b.id);
     const origin = included[0].at;
-    const score = { format: "open-modular", version: connected ? 74 : dotted ? 73 : spectral ? 71 : cathedral ? 70 : arpeggio ? 69 : openHats ? 68 : singing ? 67 : pulse ? 61 : free ? 60 : opening ? 59 : residue ? 58 : rhythmShift ? 57 : bellSwell ? 56 : hatVariation ? 55 : pickup ? 54 : bloom ? 53 : quietHat ? 52 : noRide ? 51 : gentleBell ? 50 : referenceVoicing ? 49 : warmArc ? 48 : climate ? 47 : muted ? 46 : foreground ? 45 : warm ? 44 : reference ? 41 : moving ? 40 : dub ? 39 : harmonic ? 38 : structured ? 37 : separate ? 36 : faster ? 35 : straight ? 34 : dynamic ? 33 : groove ? 32 : responsive ? 31 : kit808 ? 30 : seededTempo ? 29 : steady ? 28 : luminous ? 27 : rich ? 26 : remembering ? 25 : granular ? 24 : scaleLead ? 23 : leadOrgan ? 22 : legacy ? 17 : 18, seed: data.seed, tone: data.tone,
+    const layered = ensemble.arrangement === "layered-ah";
+    const ah = ensemble.arrangement === "cathedral-ah";
+    const score = { format: "open-modular", version: connected ? (layered ? 78 : ah ? 76 : 74) : dotted ? (layered ? 77 : ah ? 75 : 73) : spectral ? 71 : cathedral ? 70 : arpeggio ? 69 : openHats ? 68 : singing ? 67 : pulse ? 61 : free ? 60 : opening ? 59 : residue ? 58 : rhythmShift ? 57 : bellSwell ? 56 : hatVariation ? 55 : pickup ? 54 : bloom ? 53 : quietHat ? 52 : noRide ? 51 : gentleBell ? 50 : referenceVoicing ? 49 : warmArc ? 48 : climate ? 47 : muted ? 46 : foreground ? 45 : warm ? 44 : reference ? 41 : moving ? 40 : dub ? 39 : harmonic ? 38 : structured ? 37 : separate ? 36 : faster ? 35 : straight ? 34 : dynamic ? 33 : groove ? 32 : responsive ? 31 : kit808 ? 30 : seededTempo ? 29 : steady ? 28 : luminous ? 27 : rich ? 26 : remembering ? 25 : granular ? 24 : scaleLead ? 23 : leadOrgan ? 22 : legacy ? 17 : 18, seed: data.seed, tone: data.tone,
       ...((dub || moving || reference || warm || foreground || muted || climate || warmArc || referenceVoicing || gentleBell || noRide || quietHat || bloom || pickup || hatVariation || bellSwell || rhythmShift || residue) ? { masterBpm: ensemble.masterBpm } : {}),
       events: included.map(({ at, ...event }) => ({ ...event, time: at - origin })) };
     self.postMessage({ score: OpenModular.validateScore(score) });

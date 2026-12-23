@@ -1,24 +1,24 @@
 # Historical handoff planner
 
-These notes describe score format 17. They are retained for earlier performances; the current player uses synchronized chord blocks. See the [current README](../README.md).
+This archive describes the controls and music of score format 17. For the current player, see the [Open Five guide](../README.md#listening).
 
-# Open Modular
+# Open Five · Format 17
 
 **v0.1.0 · Development release**
 
 *Bells, bass, and quiet organ chords by Aaron Koppel / Stereo Images.*
 
-**[Open](https://stereo-images.github.io/open_modular/)**
+**[Open Five](https://stereo-images.github.io/open_modular/)**
 
 Each player window contributes a bell voice to a shared conductor. Up to four upper players take turns developing a harmony, with at most three bell events in the foreground. A fading tone hands the room to another player; a slower bass entry can change the meaning of the bells already ringing. Quiet, sustained organ chords, usually in a lower octave, provide a recurring harmonic anchor. Bells strike, swell, move through a chord, and occasionally answer one another. Additional windows take turns resting.
 
-Open Modular is a separate project from [Open](https://github.com/Stereo-Images/open). The two-track *Open* EP was made with the original Open player, not this modular instrument.
+Open Five is a separate project from [Open](https://github.com/Stereo-Images/open). The original Open player produced the two-track *Open* EP.
 
 ## Listening
 
-1. Visit the **[Open page](https://stereo-images.github.io/open_modular/)** and click **Open** to launch a player in a new window.
+1. Visit the **[Open Five launcher](https://stereo-images.github.io/open_modular/)** and click **Open Five** to launch a player in a new window.
 2. Choose a root tone and length, then press **Play** in that player.
-3. Click **Open** again on the landing page to add another player, or use **Add a window** inside a player. Each new player stays silent until you press its **Play** button.
+3. Click **Open Five** again on the landing page to add another player, or use **Add a window** inside a player. Each new player stays silent until you press its **Play** button.
 4. Stop or close individual players whenever you like; the others continue.
 
 One player works on its own, developing a small diatonic line with changing registers, timbres, and envelopes. Two or more players can receive automatic bass and organ entries. **Four playing windows provide four available upper bell voices plus bass and occasional organ chords; no extra window is needed.** At most three bell events occupy the foreground at once; the fourth player can enter as an earlier sound fades. One existing player sounds the bass and organ alongside its own bell. Three windows provide three available bells plus the same automatic accompaniment.
@@ -27,7 +27,7 @@ Up to eight windows can join, with at most four upper players sounding at a time
 
 Use the same desktop browser, browser profile, and website for all players. The first active voice sets the root tuning for its ensemble, from **110 to 200 Hz** in 1 Hz steps (default **121 Hz**). A solo Short seeks an ending after about a minute; an all-Short ensemble makes room for one exposed passage and a fuller return before ending, so it runs longer; Long chooses a target between 10 and 30 minutes; Infinite continues until stopped. A player that joins the resting queue starts its length when its first turn begins. Voices with different lengths can finish independently; when the whole remaining group is finite, a shared closing passage coordinates the final entries. Envelopes and reverb always finish naturally. After a site update, save your current score and reopen all player windows to use the same version together.
 
-For separate ensembles, add `?room=name` to the Open page URL. The launcher, **Add a window**, and the player's **Open page** link preserve that room. This coordinates windows locally on one computer; it is not a networked performance between computers. Desktop shared-worker support and HTTP(S) are required. Mobile background playback is not supported.
+For separate ensembles, add `?room=name` to the launcher URL. The launcher, **Add a window**, and the player’s **Open Five home** link preserve that room. This coordinates windows locally on one computer; it is not a networked performance between computers. Desktop shared-worker support and HTTP(S) are required. Mobile background playback is not supported.
 
 ## Sound and harmony
 

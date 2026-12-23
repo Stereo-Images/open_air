@@ -1,94 +1,23 @@
-# Open Modular
+# Open Five
 
-**v0.1.0 · Development release**
+*Aaron Koppel / Stereo Images · v0.1.0*
 
-*Generative bell music by Aaron Koppel / Stereo Images.*
+**[Play Open Five](https://stereo-images.github.io/open_modular/)** · For desktop listening
 
-**[Public player](https://stereo-images.github.io/open_modular/)**
+Open Five is a generative electronic quintet for bells, organ, bass, voice and drums. It plays ambient techno with microhouse flourishes. Each press of **Play** generates a new performance.
 
-## Melody and choir experiment
-
-This branch adds an **Arrangement** menu to the desktop player. Run this branch locally to hear the experiment. The public player follows main.
-
-| Arrangement | What to listen for | Score format |
-| --- | --- | --- |
-| Original | The original bell line over the shared groove | 68 |
-| Melody | The bell leaves a phrase unfinished and supplies the missing note later | 68 |
-| Melody + choir | A sustained voice takes the same note and opens from “oh” to “ah” as the harmony moves beneath it | 68 |
-| **Cathedral saw + dotted delay** | Short brings back a four-note chorus in half-time when the opening chord returns. Long connects its runs with held notes and keeps the choir and changing pulse. | Short 73, Long 74 |
-| Melody + choir + soft saw | The earlier line with a softer attack | 69 |
-| Melody + choir + organ arpeggio | The same earlier line with the organ registration | 69 |
-
-Choose the arrangement in the window where you press **Play**. Every new Play draws fresh seeds. For an exact comparison, use saved scores from the same ensemble recipe. Older pulse scores and recipes still play as written.
-
-The choir arrangements keep their free opening. The planner reads its intervals and rhythm, looks for a shared pitch between two later chords and shapes one line across the changing harmony. In the three Short arrangements with choir, the voice answers in the open space after the groove. In Long, an organ briefly takes on a vowel color in the open space. The main answer waits until the second groove has settled. A second player can join the held note briefly. The closing reply belongs to the bell. With no drummer, the harmonic clock still leads the exchange.
-
-The voice comes from a synthesized vowel source. Overlapping 120–250 ms grains move through the source slowly, aligned to whole pitch periods. The shared mixer identifies the singing player as **Voice**. Its Solo and Mute controls cover the dry sound and room send. The browser generates the voice locally from the score.
-
-The second-half hi-hat pattern applies to Long and the earlier Short forms. The pattern comes from [the earlier percussion study](https://github.com/Stereo-Images/open_modular/pull/19). The original Open player remains independent.
-
-### The arpeggio
-
-**Cathedral saw + dotted delay** is the default on this branch. In either length, use **Solo** or **Mute** on the **Arpeggio** row to hear how the line fits the same performance. The saw has its own random stream. Both parts use the spectral saw. Each length has its own form.
-
-### Short with cathedral saw
-
-Select **Short** in each melodic window and press **Play** with **Cathedral saw + dotted delay**. Four melodic windows and a drummer give the full arrangement. A single player can still play the bell and saw. With fewer players the inner voices thin out. The timing stays the same with the drummer off.
-
-The saw uses the opening generator to shape a verse and a four-note chorus. Each chorus repeats the same tune twice. The pitches belong to both the first chorus chord and the final chord, so the bass can change under a familiar melody. The longer notes carry the tune. Quick, lower notes answer them. A soft bell marks the top of each new chord while the organ and bass sustain. The first bell and a softer bass get two bars before the saw answers with three notes from the chorus. The bell stays within the chord and the choir sits out.
-
-The tempo stays fixed throughout. With a drummer, the last chord brings the only half-time passage. The kick lands on beats one and three, the snare accents three and the hats keep the subdivisions moving. Light pickups lead into the second and fourth snare accents. The saw and its dotted echoes keep their pace. Each column below gives the length of a single chord in bars.
-
-| Route | 8 | 4 | 4 | 8 | 8 | 8 | 4 | 4 | 8 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Luminous | Imaj9 | ii7 | IVsus2 | vi9 | iii7 | vi9 | IVmaj9 | V9sus4 | Imaj9 |
-| Cool Dorian | i9 | IV6 | v9 | ♭IIImaj9 | ♭VIImaj9 | ♭IIImaj9 | IV6 | v9 | i9 |
-| Borrowed light | Imaj9 | iii7 | ♭VIImaj9 | IVmaj9 | vi9 | IVmaj9 | ♭VIImaj9 | Isus2 | Imaj9 |
-
-| Bars | Section | What to listen for in Luminous, seed 42 at 121 Hz |
-| --- | --- | --- |
-| 1–8 | Introduction | At **0:02** the bell sounds over Imaj9. At **0:06** the saw answers with the last three notes of the hook. |
-| 9–16 | Verse 1 | At **0:18** the change to ii7 brings in a quarter-note kick and offbeat hats. The beat stays at 121 BPM. A bar of space sets up the hook. |
-| 17–24 | Chorus 1 | At **0:34** the full tune comes in over vi9. The upper notes are approximately 305, 242, 228 and 242 Hz. |
-| 25–32 | Verse 2 | At **0:50** the bass moves to iii7 and the saw reverses the order of its verse notes. |
-| 33–40 | Chorus 2 | At **1:06** vi9 returns with the same upper line, sixteenth-note replies and open hats. |
-| 41–48 | Bridge | At **1:22** the hook drops out. The bass moves to IV. At **1:29** the drums soften under four bars of V9sus4. |
-| 49–54 | Final chorus | At **1:37** the suspended chord resolves to the opening major ninth. The chorus returns with six bars of half-time drums. The hats thin out as the kit fades. |
-| 55–56 | Release | At **1:49** the kit drops out. The upper line finishes over the held chord and the room rings out. |
-
-The 56-bar form applies to every new Short seed in this arrangement. The route, tempo, pitches and timbres come from the seed and the players. The four players in this example use seeds 81, 217, 353 and 489, with drummer 91. New Short exports use the `arrival-study` recipe. Saved `arc-study` recipes keep the early saw entry and drumless final chorus. Existing `dotted-study` Short recipes retain their free opening, two-bar changes, choir and changing pulse.
-
-### The spectral saw
-
-In Long, a brief figure can answer an early bell. The main line waits through the sixteen-bar change and four bars of the new groove. Eighth notes sit with the hats and sixteenth-note pickups fall slightly late. The saw leaves the vocal passage clear.
-
-The fast figure can thin into a slower melody while the supporting chord holds. Each phrase looks ahead to a change of harmony, an answering bell or the sung entrance. A note shared by the chords can linger across the change. The saw releases before the singer or an incompatible chord. When the saw resumes, it uses its last pitch again if possible, or the nearest available chord tone. The long silences remain part of the form.
-
-Long uses the `connected-study` recipe and score format 74, which allows the legato saw to sustain for up to 5.5 seconds. The limit on short notes is still 1.25 seconds. Earlier `dotted-study` recipes retain their original timing and two-note reminder in format 73. Saved `spectral-study` recipes keep format 71 without the rhythmic delay. Earlier `arch-study` and `cathedral-study` recipes keep their sound and phrasing in format 70.
-
-One sawtooth stays at the written pitch. It reaches full level in 4 ms on the short notes and 6 ms on the longer upper notes. Two low-pass filters soften the edge. The high shelf at 1.85 kHz now adds 4.8 dB, up from 2.3 dB. The short replies get an extra 3.8 dB on the dry path so their rhythm comes through.
-
-A parallel path mixes the saw's upper harmonics with a little noise generated from each note's seed. A 3.6 kHz high-pass feeds a broad band centered on a harmonic near 7 kHz. The center falls by 28% over the note. The noise rises over 38 ms on sustained notes and 17 ms on short replies, which receive half as much noise. Both paths share the note envelope, pan, room send and mixer controls. The hiss stops with the note and the room decays naturally.
-
-A 215 Hz high-pass keeps bass out of the reverb send. The send has 35 ms of extra pre-delay and feeds the existing 25-second room. Two quiet reflections arrive on opposite sides at 55 and 87 ms. The dotted delay takes the same high-passed attack, including its breath, before the reverb. The first tap comes from the right after three sixteenths. The second comes from the left after another three sixteenths. Low-pass filters at 3.35 and 1.9 kHz soften the repeats. Both go to the saw’s dry channel, so the cathedral tail stays clear and Mute silences the echoes too. Each note stores its local tempo, even without a drummer.
-
-In the Luminous example above, the note that rings at **2:07** returns at **6:31**. At **7:02** the saw settles on 242 Hz. The voice takes that pitch at **7:05** and the saw picks it up again at **7:23**. At **7:46** the fast run opens into a slower melody over Imaj9. The last note rings through the change to ii7 at **8:08**. Listen for the same pitch when the saw comes back at **8:26**. The final note crosses into vi9 at **8:45**.
-
-## The ensemble
-
-The lead bell usually plays short, low-register phrases over softer organ voices and automatic bass. In Short with cathedral saw, the bell stays inside the harmony. An optional drummer adds intermittent 808-style kick, hi-hats, occasional snare at 110–130 BPM. Warm, inviting harmony is the guiding reference: the bell-and-organ arrangement from the earlier 110–130 BPM version, rather than the later four-bell texture.
-
-Open Modular develops separately from [Open](https://github.com/Stereo-Images/open). The original player and its two-track release remain unchanged.
+In **Short**, a bell marks the first chord. A wordless voice answers with three notes that return in the chorus. When the opening chord comes back, the drums fall into half-time while the voice keeps moving. **Long** gives the instruments more room. The kick slows as the hats speed up. Held notes carry the melody across chord changes.
 
 ## Listening
 
-1. Visit the **[Open page](https://stereo-images.github.io/open_modular/)** and click **Open** once for each player window you want.
-2. Set each player's **Length** and choose the root tone in the window you will start from.
-3. Optionally click **Add drummer** for one separate drummer window. Its **Drummer level** slider runs from mute to 100% of the restrained mix.
-4. Press **Play once** in a melodic player. All open players in that room start together.
-5. Keep that window open: it supplies the audio for the whole ensemble. **Stop** in any player stops the ensemble.
+1. On a desktop, click **Open Five** once to open a player. You can start with one window.
+2. For the full quintet, open **four melodic windows** in the same browser, then click **Add drummer** once. You can add windows from the launcher or with **Add a window** in a player.
+3. Choose **Short** (about 2–3 minutes) or **Long** (about 10–15 minutes) in each melodic window. Set the root tone and arrangement in the window where you will press **Play**. The default is **Layered ah + dotted delay**.
+4. Press **Play** once. Keep that window open while listening. The drummer has a separate level control. **Stop** in any window ends the performance.
 
-The other windows contribute pitched voices without creating duplicate audio outputs. Up to eight melodic windows and one drummer can join. Four melodic windows provide one lead bell, up to three organ voices, and automatic bass; extra players take turns. Closing a supporting window removes future entries while its scheduled sounds finish. Keep the audio-host window open.
+Four melodic players cover a lead bell and up to three organ notes. The engine adds the bass and the vocal line. A separate drummer plays kick, hi-hats and snare. All the sounds, including the voices, are synthesized locally with the Web Audio API.
+
+Up to eight melodic windows can join. Extra players take turns. Closing a supporting window removes future entries while its scheduled sounds finish. Only the window where you pressed **Play** sends audio to the speakers.
 
 Use the same desktop browser, profile, and site for all windows. Root tuning is **110–200 Hz**, default **121 Hz**. Use `?room=name` for a separate ensemble on the same computer. New windows inherit the starting player's Short or Long choice, but individual finite voices retain their own end times. Save the score and reopen all windows after updating.
 
@@ -102,19 +31,99 @@ The controls follow the player when it takes a different part. Bass has a separa
 
 Changes fade over 20 ms. Muting a pitched player fades its direct sound and stops it feeding the shared room. Existing reverb decays naturally. Soloing only the drums or muting every pitched part also fades out the room return.
 
+## Arrangements
+
+The window where you press **Play** sets the arrangement for the room. The number in a saved score tells the player how to reproduce the arrangement.
+
+| Arrangement | What to listen for | Score format |
+| --- | --- | --- |
+| **Layered ah + dotted delay** (default) | On selected held notes, one of the three voices enters a sixteenth note late on a chord tone. | Short 77, Long 78 |
+| Vocal ah + dotted delay | Three synthesized voices sing the cathedral melody in unison. The vowel stays open through the quick replies. | Short 75, Long 76 |
+| Cathedral saw + dotted delay | Short brings back a four-note chorus in half-time when the opening chord returns. Long connects its runs with held notes and keeps the choir and changing pulse. | Short 73, Long 74 |
+| Original | The original bell line over the shared groove | 68 |
+| Melody | The bell leaves a phrase unfinished and supplies the missing note later | 68 |
+| Melody + choir | A sustained voice takes the same note and opens from “oh” to “ah” as the harmony moves beneath it | 68 |
+| Melody + choir + soft saw | The earlier line with a softer attack | 69 |
+| Melody + choir + organ arpeggio | The same earlier line with the organ registration | 69 |
+
+Each new performance draws fresh seeds. To compare arrangements with the same melody and timing, generate both scores from the same ensemble recipe.
+
+The three earlier choir arrangements keep their free opening. The planner reads its intervals and rhythm, looks for a shared pitch between two later chords and shapes one line across the changing harmony. In the three Short arrangements with choir, the voice answers in the open space after the groove. In Long, an organ briefly takes on a vowel color in the open space. The main answer waits until the second groove has settled. A second player can join the held note briefly. The closing reply belongs to the bell. With no drummer, the harmonic clock still leads the exchange.
+
+The sustained choir passage uses a synthesized vowel source. Overlapping 120–250 ms grains move through the source slowly, aligned to whole pitch periods. During this passage the player’s part reads **Voice**. Its Solo and Mute controls cover the dry sound and room send. The browser generates the voice locally from the score.
+
+The second-half hi-hat pattern applies to Long and the earlier Short forms. The pattern comes from [the earlier percussion study](https://github.com/Stereo-Images/open_modular/pull/19). The original [Open](https://github.com/Stereo-Images/open) player and its two-track EP remain separate from Open Five.
+
+### The arpeggio
+
+In either length, use **Solo** or **Mute** on the **Voice** row to hear how the sung line fits the piece. With a saw or organ, the same row reads **Arpeggio**. The arpeggio has its own random stream.
+
+Choose **Vocal ah + dotted delay** for unison singing, or **Cathedral saw + dotted delay** for a filtered saw. The chords, arpeggio pitches, dynamics, note lengths and drum patterns follow the same score for a given set of seeds. The voices share the cathedral reflections, reverb and dotted delays. Long keeps its separate sustained choir passage.
+
+Three synthesized voices use slightly different breath, vowel resonances and timing. The central voice fades in over 22 ms on short notes and 44 ms on sustained notes. In unison, the other two voices join within 5 ms of the central voice. Each note starts on the open “ah” vowel and keeps it through the release. The envelope articulates the line without an added click. The **Voice** controls cover all three singers. Unison scores use formats 75 and 76. Saved scores in formats 73 and 74 keep their saw sound.
+
+The default **Layered ah + dotted delay** adds a second pitch to the melody. On selected held notes the right-hand singer enters a sixteenth note later, taking a second pitch from the current chord. The part favors nearby thirds and stays on pitches shared by any chords that change during the note. The other two voices keep the original lead. The short replies stay in unison with slightly less direct sound, leaving room for the hats.
+
+In Short the harmony appears occasionally in the introduction and verses, fills out on the repeated choruses and returns to unison at the end. In Long it follows the longer notes within the phrase and leaves the independent choir passage intact. The mixer groups all three singers under **Voice**. Layered scores store the harmony pitch with the lead where needed, in formats 77 and 78.
+
+### Short with voice or cathedral saw
+
+The two “ah” arrangements and the cathedral saw share a 56-bar form. With fewer players the inner voices thin out. The timing stays the same with the drummer off.
+
+The opening melody shapes a verse and a four-note chorus. Each chorus repeats the same tune twice. The pitches belong to both the first chorus chord and the final chord, so the bass can change under a familiar melody. The longer notes carry the tune. Quick, lower notes answer them. A soft bell marks the top of each new chord while the organ and bass sustain. The first bell and a softer bass get two bars before the voice answers with three notes from the chorus. The bell stays within the chord. The separate sustained choir passage is reserved for Long in these arrangements.
+
+The tempo stays fixed throughout. With a drummer, the last chord brings the only half-time passage. The kick lands on beats one and three, the snare accents three and the hats keep the subdivisions moving. Light pickups lead into the second and fourth snare accents. The melody and its dotted echoes keep their pace. Each column below gives the length of a single chord in bars.
+
+| Route | 8 | 4 | 4 | 8 | 8 | 8 | 4 | 4 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Luminous | Imaj9 | ii7 | IVsus2 | vi9 | iii7 | vi9 | IVmaj9 | V9sus4 | Imaj9 |
+| Cool Dorian | i9 | IV6 | v9 | ♭IIImaj9 | ♭VIImaj9 | ♭IIImaj9 | IV6 | v9 | i9 |
+| Borrowed light | Imaj9 | iii7 | ♭VIImaj9 | IVmaj9 | vi9 | IVmaj9 | ♭VIImaj9 | Isus2 | Imaj9 |
+
+| Bars | Section | What to listen for in Luminous, seed 42 at 121 Hz |
+| --- | --- | --- |
+| 1–8 | Introduction | At **0:02** the bell sounds over Imaj9. At **0:06** the voice answers with the last three notes of the hook. |
+| 9–16 | Verse 1 | At **0:18** the change to ii7 brings in a quarter-note kick and offbeat hats. The beat stays at 121 BPM. A bar of space sets up the hook. |
+| 17–24 | Chorus 1 | At **0:34** the full tune comes in over vi9. The upper notes are approximately 305, 242, 228 and 242 Hz. |
+| 25–32 | Verse 2 | At **0:50** the bass moves to iii7 and the voice reverses the order of its verse notes. |
+| 33–40 | Chorus 2 | At **1:06** vi9 returns with the same upper line, sixteenth-note replies and open hats. |
+| 41–48 | Bridge | At **1:22** the hook drops out. The bass moves to IV. At **1:29** the drums soften under four bars of V9sus4. |
+| 49–54 | Final chorus | At **1:37** the suspended chord resolves to the opening major ninth. The chorus returns with six bars of half-time drums. The hats thin out as the kit fades. |
+| 55–56 | Release | At **1:49** the kit drops out. The voices return to unison over the held chord and the room rings out. |
+
+The route, tempo, pitches and timbres come from the seed and the players. The four players in this example use seeds 81, 217, 353 and 489, with drummer 91. New Short exports use the `arrival-study` recipe. Saved `arc-study` recipes keep the early saw entry and drumless final chorus. Existing `dotted-study` Short recipes retain their free opening, two-bar changes, choir and changing pulse.
+
+### Long with voice or cathedral saw
+
+In Long, a brief figure can answer an early bell. The main line waits through the sixteen-bar change and four bars of the new groove. Eighth notes sit with the hats and sixteenth-note pickups fall slightly late. The arpeggio leaves the sustained choir passage clear.
+
+The fast figure can thin into a slower melody while the supporting chord holds. Each phrase looks ahead to a change of harmony, an answering bell or the sung entrance. A note shared by the chords can linger across the change. The arpeggio releases before the choir or an incompatible chord. When the line resumes, it uses its last pitch again if possible, or the nearest available chord tone. The long silences remain part of the form.
+
+These Long arrangements use the `connected-study` recipe. Layered voices use format 78, unison voices use 76 and the saw uses 74. A held note can last up to 5.5 seconds. The limit on short notes is still 1.25 seconds. Earlier `dotted-study` recipes retain their original timing and two-note reminder in format 73. Saved `spectral-study` recipes keep format 71 without the rhythmic delay. Earlier `arch-study` and `cathedral-study` recipes keep their sound and phrasing in format 70.
+
+### The spectral saw
+
+One sawtooth stays at the written pitch. It reaches full level in 4 ms on the short notes and 6 ms on the longer upper notes. Two low-pass filters soften the edge. The high shelf at 1.85 kHz now adds 4.8 dB, up from 2.3 dB. The short replies get an extra 3.8 dB on the dry path so their rhythm comes through.
+
+A parallel path mixes the saw's upper harmonics with a little noise generated from each note's seed. A 3.6 kHz high-pass feeds a broad band centered on a harmonic near 7 kHz. The center falls by 28% over the note. The noise rises over 38 ms on sustained notes and 17 ms on short replies, which receive half as much noise. Both paths share the note envelope, pan, room send and mixer controls. The hiss stops with the note and the room decays naturally.
+
+A 215 Hz high-pass keeps bass out of the reverb send. The send has 35 ms of extra pre-delay and feeds the existing 25-second room. Two quiet reflections arrive on opposite sides at 55 and 87 ms. The dotted delay takes the same high-passed attack, including its breath, before the reverb. The first tap comes from the right after three sixteenths. The second comes from the left after another three sixteenths. Low-pass filters at 3.35 and 1.9 kHz soften the repeats. Both go to the saw’s dry channel, so the cathedral tail stays clear and Mute silences the echoes too. Each note stores its local tempo, even without a drummer.
+
+In Long with the cathedral saw and the same Luminous seeds, the note that rings at **2:07** returns at **6:31**. At **7:02** the saw settles on 242 Hz. The voice takes that pitch at **7:05** and the saw picks it up again at **7:23**. At **7:46** the fast run opens into a slower melody over Imaj9. The last note rings through the change to ii7 at **8:08**. Listen for the same pitch when the saw comes back at **8:26**. The final note crosses into vi9 at **8:45**.
+
 ## Opening phrases
 
-The cathedral saw with dotted delay uses **score format 73 for Short** and **74 for Long**. Soft saw and organ arpeggios retain **69**, and the three arrangements without arpeggios retain **68**. Saved pulse and singing scores retain their earlier drum parts. The public project version remains **v0.1.0**. Short with cathedral saw starts in meter. Other openings have their own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
+Short with either “ah” arrangement or cathedral saw starts in meter. Other openings have their own clock before the metered study. Four melodic windows give the full voicing. Smaller groups keep the melody with fewer supporting voices.
 
 Each Long opening takes six to twelve gestures from the earlier four-part bell and organ generator. The ensemble seed determines the melodic line, supporting harmony and intervals between attacks. A separate draw can thin one later gesture to bell and organ alone. Some phrases finish before that happens.
 
 In the other arrangements, Short scales the durations to 40%, with a minimum of 0.8 seconds per gesture, and trims whole gestures to fit 17 seconds. Save the ensemble score to recall a performance with its original player sounds.
 
-The bell keeps one harmonic profile throughout the study. Its two carriers sit about 1.2 cents either side of the written pitch, with a 2:1 FM ratio, a base modulation index of 0.85 and a 72/28 balance. Bells use the pitch-relative filter, per-strike FM curves, 5 ms attack and the original room send except for the softer chord attacks in Short with cathedral saw. Organ voices keep their 0.18–0.4 second attack, 0.45 second release, slow flange, filter movement and 30% send throughout. The closing fade remains. Earlier scores keep their own rendering paths.
+The bell keeps one harmonic profile throughout the study. Its two carriers sit about 1.2 cents either side of the written pitch, with a 2:1 FM ratio, a base modulation index of 0.85 and a 72/28 balance. Bells use the pitch-relative filter, per-strike FM curves, 5 ms attack and the original room send except for the softer chord attacks in Short with voice or cathedral saw. Organ voices keep their 0.18–0.4 second attack, 0.45 second release, slow flange, filter movement and 30% send throughout. The closing fade remains. Earlier scores keep their own rendering paths.
 
-**Short lasts about 2–3 minutes; Long lasts 10–15 minutes, including the room decay.** New windows share the original study clock. Short with cathedral saw has eight bars of introduction, forty bars of steady groove, six bars of half-time drums and two closing bars without drums. The other Short arrangements add an open space after the groove. Long moves from opening to first groove, open space, main groove, recollection and coda. Its main groove continues into recollection on the same clock, thinning toward the ending instead of restarting after another long dropout.
+**Short lasts about 2–3 minutes; Long lasts 10–15 minutes, including the room decay.** New windows share the original study clock. Short with voice or cathedral saw has eight bars of introduction, forty bars of steady groove, six bars of half-time drums and two closing bars without drums. The earlier Short arrangements add an open space after the groove. Long moves from opening to first groove, open space, main groove, recollection and coda. Its main groove continues into recollection on the same clock, thinning toward the ending instead of restarting after another long dropout.
 
-New performances choose roughly equally among three harmonic climates. The following four-chord cycles and percussion changes describe Long and the other Short arrangements. For the default Short, see [Short with cathedral saw](#short-with-cathedral-saw). The examples use C for readability. The root control sets the actual tuning.
+New performances choose roughly equally among three harmonic climates. The following four-chord cycles and percussion changes describe Long and the other Short arrangements. For the default Short, see [Short with voice or cathedral saw](#short-with-voice-or-cathedral-saw). The examples use C for readability. The root control sets the actual tuning.
 
 | Route | Chord sequence | Example in C |
 | --- | --- | --- |
@@ -138,7 +147,7 @@ The low-pass opens from 22% of the normal cutoff to full brightness on beats two
 
 ## Sixteen bars of changing pulse
 
-Short with cathedral saw keeps a constant tempo and switches to half-time drums on the final chord. The other Short arrangements start with sparse offbeats and reserve sixteen bars of the groove for the change.
+Short with voice or cathedral saw keeps a constant tempo and switches to half-time drums on the final chord. The earlier Short arrangements start with sparse offbeats and reserve sixteen bars of the groove for the change.
 
 Long leaves the last bar of each sixteen-bar phrase in the first groove free of new drum attacks. Bells, organ and echoes continue. The second groove establishes the beat for sixteen bars before the rates begin to change. Both lengths leave a small gap in the hats at eight-bar boundaries before the transition.
 
@@ -160,7 +169,7 @@ The closing hat echoes gently darken from 8 kHz to 4.5 kHz while their gain fade
 
 ## Drum windows and room motion
 
-The optional drummer follows the reference's seeded **110–130 BPM** passages, with tempo fixed within each passage. Its 808-style kit establishes a dry foreground against the wet bells and organ. The kick establishes quarter notes during the active grooves. Across Long’s closing recollection, it thins to half notes, then occasional downbeats, then silence. Snare punctuation stops, and hats lose density and level as the coda approaches. Closed/open metallic hats retain a remembered four-bar motif, with offbeat pickups, brief sixteenth-note flurries and deliberate holes; at most six hats sound per bar before the transition, and up to twelve after it. Outside the cathedral saw Short arrangement, the sparse snare pattern allows at most one accent per eight bars with an 88% offbeat preference. In the final chorus of that Short arrangement the snare marks beat three of each half-time bar. The open and closed eighth notes stay on the beat grid. Only the light sixteenth pickups in the restored pattern swing.
+The optional drummer follows the reference's seeded **110–130 BPM** passages, with tempo fixed within each passage. Its 808-style kit establishes a dry foreground against the wet bells and organ. The kick establishes quarter notes during the active grooves. Across Long’s closing recollection, it thins to half notes, then occasional downbeats, then silence. Snare punctuation stops, and hats lose density and level as the coda approaches. Closed/open metallic hats retain a remembered four-bar motif, with offbeat pickups, brief sixteenth-note flurries and deliberate holes; at most six hats sound per bar before the transition, and up to twelve after it. Outside the 56-bar Short arrangements, the sparse snare pattern allows at most one accent per eight bars with an 88% offbeat preference. In the final chorus of those Short arrangements the snare marks beat three of each half-time bar. The open and closed eighth notes stay on the beat grid. Only the light sixteenth pickups in the restored pattern swing.
 
 Long performances with a drummer add one muted three-tap snare pickup before the second rhythmic stretch. The taps occupy the last one-and-a-half beats, rise gently in level, and finish half a beat before the entry. Short performances and ordinary chord changes receive no pickup.
 
@@ -176,13 +185,13 @@ Dry hats retain the slow 40–80 second drift around 10 kHz with Q 0.65.
 
 ## Keeping a performance
 
-Expand **Keep a performance** in a player to save the captured ensemble score, load a score, replay it, or export WAV. Full-performance generation uses the participating group and its drummer level, or the last group when stopped. Keep the **JSON**: a seed alone does not record live membership or level changes.
+Expand **Keep a performance** in a player to save the captured ensemble score, load a score, replay it, or export WAV. Full-performance generation uses the participating group and its drummer level, or the last group when stopped. Keep the **JSON** to preserve live membership and level changes. New score and WAV filenames start with `open-five-`. The internal score identifier remains `open-modular` so older files still load.
 
 Exports are **44.1 kHz, 16-bit stereo WAV**. Rendering retains the complete room, trimming only final padding below −80 dBFS with at least two seconds beyond the dry notes and the last above-threshold sample. Interior gaps are never trimmed. Supported browsers schedule long exports in small batches and release finished voices. Browsers without offline suspension schedule the score upfront; long exports still require substantial memory.
 
-The cathedral saw export pads the end of the fade to a 128-frame audio block, adding at most 127 silent frames. This keeps small variations in the reverb threshold from changing the file length on most replays.
+The vocal and cathedral saw exports pad the end of the fade to a 128-frame audio block, adding at most 127 silent frames. This keeps small variations in the reverb threshold from changing the file length on most replays.
 
-Saved formats **1–18, 22–61 and 67–69** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
+Saved formats **1–18, 22–61, 67–71 and 73–78** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
 
 ## Running locally
 
@@ -194,7 +203,7 @@ node tests/serve.cjs
 
 Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/). Opening the HTML directly as a file is insufficient.
 
-The instrument uses the Web Audio API and has no runtime dependencies. Development checks:
+The instrument uses the Web Audio API and has no runtime dependencies. Run the following commands for development checks.
 
 ```sh
 npm ci --ignore-scripts
@@ -203,7 +212,7 @@ npx playwright install --with-deps --only-shell chromium firefox webkit
 npm run test:browser
 ```
 
-See [the testing notes](tests/README.md) for coverage and rendering tolerances. Automated checks verify scheduling and audio properties; listening determines whether the density and phrasing work musically.
+See [the testing notes](tests/README.md) for coverage and rendering tolerances. Automated checks verify scheduling and audio properties. Listening determines whether the density and phrasing work musically.
 
 ## Origins and license
 

@@ -1,6 +1,6 @@
 /* A shared conductor, with one explicitly started audio host for every voice. */
 "use strict";
-importScripts("modular-core.js?v=modular-91");
+importScripts("modular-core.js?v=five-95");
 const { ArpeggioStudyEnsemble, OpenHatStudyEnsemble, clock } = OpenModular;
 const clients = new Map();
 let ensemble = null, host = null, nextId = 0, lastState = 0, performanceLength = null, performanceRecipe = null;
@@ -21,7 +21,7 @@ function mixer(now) {
     else rows.set(id, {id, name: 'Player ' + number});
   }
   if (rows.size >= 2) rows.set('bass', {id: 'bass', name: 'Bass'});
-  if (host && ensemble instanceof ArpeggioStudyEnsemble) rows.set('arpeggio', {id:'arpeggio',name:'Arpeggio'});
+  if (host && ensemble instanceof ArpeggioStudyEnsemble) rows.set('arpeggio', {id:'arpeggio',name:['cathedral-ah','layered-ah'].includes(ensemble.arrangement) ? 'Voice' : 'Arpeggio'});
   if (drums) rows.set(drums.id, drums);
   // A planner can be a chord ahead. Display the actual sounding player and
   // frequency, including changes that arrive between normal status updates.
@@ -96,7 +96,7 @@ self.onconnect = ({ ports: [port] }) => {
           if(client.config.role==='drummer')throw Error('Press Play in a melodic player to start the ensemble.');
           if (players.filter(p=>p.config.role!=='drummer').length > OpenModular.MAX_MEMBERS) throw Error("Open at most eight player windows in this room.");
           const short = players.every(p=>p.config.role==='drummer'||p.config.length==='short');
-          const Planner = data.arrangement==='cathedral' ?
+          const Planner = ['cathedral','cathedral-ah','layered-ah'].includes(data.arrangement) ?
             (short ? OpenModular.ArrivalStudyEnsemble : OpenModular.ConnectedStudyEnsemble) :
             ['arpeggio','organ-arp'].includes(data.arrangement) ? ArpeggioStudyEnsemble : OpenHatStudyEnsemble;
           ensemble = new Planner({ seed: data.seed >>> 0, tone: data.tone, now, arrangement:data.arrangement });

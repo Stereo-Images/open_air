@@ -1,6 +1,6 @@
 # Four-voice harmonic memory
 
-> Historical format-39/40 experiment. New performances restore the bell-and-organ reference in format 41; see the main README.
+> Historical format-39/40 experiment. Format 41 brought back the bell and organ. See the [Open Five guide](../README.md) for current arrangements.
 
 Score format 39 refines the existing four melodic slots, shared audio host, stereo positions, Short/Long section map and spectral room. It uses one FM bell family for every upper slot, with one automatic bass root and the existing optional drummer window. The original solo Open and saved format-38 performances keep their sound.
 

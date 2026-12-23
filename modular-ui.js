@@ -1,4 +1,4 @@
-/* Open Modular desktop interface. Sound starts only from an explicit click. */
+/* Open Five desktop interface. Sound starts only from an explicit click. */
 (() => {
   "use strict";
   function initialize() {
@@ -6,14 +6,16 @@
     const audio = window.OpenModularAudio;
     const { clock, validateScore, validTone } = window.OpenModular;
     const arpeggios = {
-      "cathedral": { name: "Cathedral saw", version: 73 },
+      "cathedral": { name: "Cathedral saw", version: 73, longVersion: 74 },
+      "cathedral-ah": { name: "Vocal ah", version: 75, longVersion: 76 },
+      "layered-ah": { name: "Layered ah", version: 77, longVersion: 78 },
       "arpeggio": { name: "Soft saw", version: 69 },
       "organ-arp": { name: "Organ", version: 69 }
     };
     const drummer = new URLSearchParams(location.search).get('role') === 'drummer';
     if(drummer){
-      document.title='Open Modular — Drummer';
-      document.querySelector('.modular-subtitle').textContent='Drummer';
+      document.title='Open Five — Drummer';
+      document.querySelector('.modular-subtitle').hidden=false;
       document.querySelector('.modular-intro').textContent='Kick, hi-hats and snare. One pulse, with space between entries.';
       $('drummerControls').hidden=false;
       $('modularPlay').hidden=true;
@@ -103,7 +105,7 @@
       const count = ensemble.members.filter(m=>m.role!=='Drummer').length;
       const hasDrummer=ensemble.members.some(m=>m.role==='Drummer');
       $("ensembleStatus").textContent = ready
-        ? count ? `${count} ${count === 1 ? "voice" : "voices"}${hasDrummer ? " + drummer" : ""} · ${ensemble.tone} Hz` : "Ready for a voice."
+        ? count ? `${count} ${count === 1 ? "player" : "players"}${hasDrummer ? " + drummer" : ""} · ${ensemble.tone} Hz` : "Ready to play."
         : "Ensemble connection unavailable.";
       const me = ensemble.members.find(member => member.id === id);
       if (me) $("modularLength").value = me.length;
@@ -145,7 +147,7 @@
     async function generatePerformance() {
       const recipe = await requestScore("performance");
       if (!recipe?.players?.length) throw Error("Start at least one player first.");
-      const planner = new Worker("modular-export-worker.js?v=modular-91");
+      const planner = new Worker("modular-export-worker.js?v=five-95");
       try {
         return await new Promise((resolve, reject) => {
           planner.onmessage = ({ data }) => {
@@ -164,7 +166,7 @@
       const url = URL.createObjectURL(new Blob([JSON.stringify(score)], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `open-modular-${score.seed.toString(16).padStart(8, "0")}-${Date.now()}.json`;
+      a.download = `open-five-${score.seed.toString(16).padStart(8, "0")}-${Date.now()}.json`;
       document.body.append(a);
       a.click();
       a.remove();
@@ -191,8 +193,8 @@
       try {
         const seed = crypto.getRandomValues(new Uint32Array(1))[0];
         const arrangement = $("arrangement").value;
-        const version = arrangement==="cathedral" && $("modularLength").value==="long" ?
-          74 : arpeggios[arrangement]?.version ?? 68;
+        const part = arpeggios[arrangement];
+        const version = ($("modularLength").value==="long" ? part?.longVersion : undefined) ?? part?.version ?? 68;
         if (!await audio.start(seed, version) || request !== revision) return;
         configure();
         post({ type: "play", tone, seed, arrangement });
@@ -215,7 +217,7 @@
       else {
         $("popupFallback").href = url.href;
         $("popupFallback").hidden = false;
-        message("The pop-up was blocked. Use the link below to add a voice.");
+        message("The pop-up was blocked. Use the link below to add a player.");
       }
     }
     listen($("addWindow"), "click", () => openPlayer('melodic'));
@@ -237,11 +239,12 @@
       update();
       if (!file) return;
       try {
-        if (file.size > 4 * 1024 * 1024) throw Error("Choose an Open Modular score smaller than 4 MB.");
+        if (file.size > 4 * 1024 * 1024) throw Error("Choose an Open Five score smaller than 4 MB.");
         const parsed = validateScore(JSON.parse(await file.text()));
         if (file !== $("loadScore").files[0] || disposed) return;
         loadedScore = parsed;
-        $("loadedScoreStatus").textContent = `${parsed.events.length} events · ${new Set(parsed.events.map(e => e.performer)).size} voices · ${parsed.tone} Hz. Ready to play.`;
+        const tracks = new Set(parsed.events.map(e => e.performer)).size;
+        $("loadedScoreStatus").textContent = `${parsed.events.length} events · ${tracks} ${tracks === 1 ? "track" : "tracks"} · ${parsed.tone} Hz. Ready to play.`;
       } catch (error) { $("loadedScoreStatus").textContent = `Could not load score. ${error.message}`; }
       update();
     });
@@ -260,8 +263,8 @@
     function connect() {
       if (worker) { worker.port.postMessage({ type: "disconnect" }); worker.port.close(); }
       ready = false;
-      worker = new SharedWorker(new URL("modular-worker.js?v=modular-91", location.href), { name: `open-modular-91-${room}` });
-      worker.onerror = () => fail("Modular could not connect. Reload this page to try again.");
+      worker = new SharedWorker(new URL("modular-worker.js?v=five-95", location.href), { name: `open-five-95-${room}` });
+      worker.onerror = () => fail("Open Five could not connect. Reload this page to try again.");
       worker.port.onmessageerror = () => fail("The ensemble connection failed. Reload to try again.");
       worker.port.onmessage = ({ data }) => {
         if (disposed) return;
@@ -338,10 +341,10 @@
     }
     const supported = audio && "SharedWorker" in window && !mobile && /^https?:$/.test(location.protocol);
     if (supported) {
-      try { connect(); } catch { fail("Modular needs a desktop browser with shared-worker support."); }
+      try { connect(); } catch { fail("Open Five needs a desktop browser with shared-worker support."); }
     } else {
       $("loadScore").disabled = mobile || !audio;
-      message("Modular needs a supported desktop browser and an HTTP(S) page.");
+      message("Open Five needs a supported desktop browser and an HTTP(S) page.");
       update();
     }
     const heartbeat = setInterval(() => {

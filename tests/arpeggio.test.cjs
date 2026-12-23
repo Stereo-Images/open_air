@@ -5,7 +5,9 @@ const vm = require('node:vm');
 const core = require('../modular-core');
 
 function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2,start=0}={}) {
-  const Planner = arrangement==='arrival' ? core.ArrivalStudyEnsemble :
+  const Planner = ['cathedral-ah','layered-ah'].includes(arrangement) ?
+    (length==='short'?core.ArrivalStudyEnsemble:core.ConnectedStudyEnsemble) :
+    arrangement==='arrival' ? core.ArrivalStudyEnsemble :
     arrangement==='connected' ? core.ConnectedStudyEnsemble :
     arrangement==='arc' ? core.ArcStudyEnsemble :
     arrangement==='dotted' ? core.DottedStudyEnsemble :
@@ -340,6 +342,11 @@ test('extended holds require a legato saw in the new format',()=>{
   assert.throws(()=>check(74,{duration:5.51}));
   assert.throws(()=>check(74,{bpm:undefined}));
   assert.doesNotThrow(()=>check(74,{duration:5.5}));
+  assert.throws(()=>check(75,{duration:5.5}));
+  assert.throws(()=>check(76,{legato:false}));
+  assert.throws(()=>check(76,{duration:5.51}));
+  assert.throws(()=>check(76,{bpm:undefined}));
+  assert.doesNotThrow(()=>check(76,{duration:5.5}));
 });
 
 test('the earlier Short groove stays on one clock from bar 9 to 48 in the live room and in exports',()=>{
@@ -411,3 +418,50 @@ test('dotted scores require a valid tempo for each echo',()=>{
     assert.throws(()=>core.validateScore({...score,events:[{...event,notes:[{...event.notes[0],bpm}]}]}));
   }
 });
+
+for (const length of ['short','long']) {
+  test(length+' sung ah changes only the arpeggio sound in Play, Save and Export',()=>{
+    for (const options of [{},{seed:4,players:1,drums:false,tone:200}]) {
+      const saw=run(length,length==='short'?'arrival':'connected',options);
+      const ah=run(length,'cathedral-ah',options);
+      assert.equal(ah.recipe.arrangement,'cathedral-ah');
+      assert.equal(ah.score.version,length==='short'?75:76);
+      assert.ok(ah.arps.length>0);
+      assert.deepEqual({...ah.score,version:saw.score.version},saw.score);
+      assert.deepEqual(offline(ah.recipe),ah.score);
+    }
+  });
+}
+
+for (const length of ['short','long']) {
+  test(length+' layered ah holds the score, delaying a chord tone only on selected long vowels',()=>{
+    for (const options of [{},{seed:0,players:2,drums:false,tone:110},{seed:4,tone:200}]) {
+      const plain=run(length,'cathedral-ah',options);
+      const {score,arps,recipe,e}=run(length,'layered-ah',options);
+      assert.equal(recipe.arrangement,'layered-ah');
+      assert.equal(score.version,length==='short'?77:78);
+      assert.deepEqual(offline(recipe),score);
+      const without=JSON.parse(JSON.stringify({...score,version:plain.score.version},
+        (key,value)=>key==='answerHz'?undefined:value));
+      assert.deepEqual(without,plain.score);
+      const answers=arps.filter(ev=>ev.notes[0].answerHz!==undefined);
+      assert.ok(answers.length>0 && answers.length<arps.length);
+      if (length==='short') assert.equal(arps.at(-1).notes[0].answerHz,undefined);
+      for (const {arpeggio,at} of e.studyLine) for (const {note,offset} of arpeggio || []) {
+        if (note.answerHz===undefined) continue;
+        assert.ok(note.legato && note.duration>=60/note.bpm);
+        const pitch=Math.round(12*Math.log2(note.answerHz/e.tone));
+        const delta=Math.abs(Math.round(12*Math.log2(note.answerHz/note.freq)));
+        assert.ok([3,4,5,7,8,9].includes(delta));
+        const rows=e.studyLine.filter(r=>r.at<at+offset+note.duration-1e-6 &&
+          r.at+r.span>at+offset+1e-6);
+        assert.ok(rows.length>0 && rows.every(r=>r.chord.tones.includes((pitch+120)%12)));
+      }
+      const a=answers[0];
+      for(const extra of [{answerHz:NaN},{answerHz:400},{legato:false}]) {
+        assert.throws(()=>core.validateScore({...score,events:[{...a,notes:[{...a.notes[0],...extra}]}]}));
+      }
+      assert.throws(()=>core.validateScore({...score,version:plain.score.version}));
+    }
+  });
+}

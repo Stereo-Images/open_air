@@ -840,7 +840,7 @@ test('modular score replay and WAV share all planned voice parameters and finish
   assert.equal(audio.state().playing, false);
   offline.resolve(audioBuffer([new Float32Array(20), new Float32Array(20)]));
   await exporting;
-  assert.match(h.downloads[0], /^open-modular-0000002a-\d+\.wav$/);
+  assert.match(h.downloads[0], /^open-five-0000002a-\d+\.wav$/);
   assert.equal(h.api.state().nodes, 0);
 });
 

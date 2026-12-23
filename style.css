@@ -81,7 +81,9 @@ summary:focus-visible{
   text-align:center;
 }
 
-.launcher .modular-subtitle{ margin-top:20px; }
+.launcher-subtitle{ margin:24px 0; font-size:0.92rem; line-height:1.65; text-wrap:balance; }
+.launcher .hint{ text-wrap:balance; line-height:1.6; }
+.launcher #credits{ width:100%; max-width:340px; text-align:center; margin:26px auto 0; }
 .launcher-fallback{ margin-top:20px; }
 .launcher-fallback a{ display:inline-block; padding:12px; }
 
@@ -279,12 +281,13 @@ select:disabled{
 
 /* Launcher button matches title aesthetic */
 .btn-launch{
-  font-size:2rem;
+  width:100%;
+  max-width:340px;
+  font-size:clamp(1.25rem,7.4vw,2rem);
   font-weight:400;
   letter-spacing:0.3em;
   text-transform:uppercase;
-  padding:25px 50px;
-  padding-left:calc(50px + 0.3em);
+  padding:25px 0 25px 0.3em;
 }
 
 /* ===== Footer ===== */
@@ -356,20 +359,21 @@ select:disabled{
 
 /* ===== Small screens ===== */
 .modular .shell{ max-width:340px; }
-.modular .title-style{ margin-bottom:12px; }
+.modular .title-style{ font-size:clamp(1.25rem,8vw,2rem); margin-bottom:0; }
 .modular-subtitle{
-  margin:0;
+  margin:14px 0 0;
   text-align:center;
   text-transform:uppercase;
   letter-spacing:0.18em;
   font-size:0.75rem;
 }
-.modular-intro{ text-align:center; font-size:0.9rem; line-height:1.6; margin:24px 0; }
+.modular-intro{ text-align:center; font-size:0.9rem; line-height:1.6; margin:20px 0; text-wrap:balance; }
 .modular-controls{ display:flex; flex-direction:column; gap:16px; }
 .modular-settings, .modular-actions{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .modular-settings .form-group{ margin-top:0; min-width:0; gap:8px; font-size:0.85rem; }
 .modular-settings select, .modular-tone{ height:42px; }
-.modular-setting-help{ text-align:center; }
+.modular-setting-help{ text-align:center; text-wrap:balance; }
+.modular-settings #arrangement{ width:100%; font-size:0.92rem; padding-inline:25px; }
 .modular-tone{
   width:180px;
   max-width:100%;

@@ -1569,6 +1569,105 @@
     noise.start(time);noise.stop(end);
   }
 
+  // Three synthetic singers share one written line. On selected notes
+  // the right-hand part opens out into a quieter chord tone.
+  function sungAhBuffer(ctx, note) {
+    const sr=24000, n=Math.ceil(note.duration*sr), hold=note.legato;
+    const buffer=ctx.createBuffer(2,n,sr);
+    const left=buffer.getChannelData(0), right=buffer.getChannelData(1);
+    const random=mulberry32(note.airSeed^0x41484F50);
+    const smooth=x=>{ x=clamp01(x); return x*x*(3-2*x); };
+    const pole=b=>Math.exp(-Math.PI*b/sr);
+    // Begin on an open /ɑ/. The envelope articulates each new note.
+    // Leave the formants open on release so short notes keep the same vowel.
+    const radii=[pole(123),pole(157),pole(210),pole(308),pole(368)];
+    const c=new Float64Array(5), samples=new Float32Array(n);
+    const center=note.pan||0;
+    for (const voice of [0,-1,1]) {
+      const answer=note.layered && voice===1 && note.answerHz!==undefined;
+      const pitch=answer ? note.answerHz : note.freq;
+      const width=1+voice*.052+.012*(random()-.5), onset=Math.abs(voice)*.005*random();
+      const attack=(hold ? .044 : .022)+Math.abs(voice)*.004*random();
+      // A delayed harmony cut from the open vowel. Short notes and
+      // chord boundaries never move, and each cut fades at both edges.
+      const pickup=answer ? 15/note.bpm : onset;
+      const release=Math.min(note.duration*.37,hold ? .235 : .082);
+      const vibrato=4.6+random(), phase0=6.28*random(), intake=.8+.35*random();
+      const a=new Float64Array(5), b=new Float64Array(5), centers=[0,0,0,3670,4660];
+      const closing=.098+.033*random();
+      let phase=random(), period=1, intensity=1, pressure=0, energy=0, env2=0, air=0;
+      let opening=0, step=0, vibratoDepth=0;
+      for (let k=0;k<n;k++) {
+        const t=k/sr, remaining=(n-1-k)/sr;
+        if (!(k%48)) {
+          opening=smooth((t-onset)/(hold ? .16 : .063))*smooth(remaining/release);
+          const wave=Math.sin(phase0+2*Math.PI*vibrato*t);
+          vibratoDepth=smooth((t-.085)/.29)*wave;
+          const drift=.0014*Math.sin(18*t+phase0)+.0015*voice;
+          step=pitch/sr*(1+drift+.0065*vibratoDepth);
+          centers[0]=781+38*opening+12*wave;
+          centers[1]=1240+37*opening+17*Math.sin(11*t+phase0);
+          centers[2]=2680+65*opening;
+          for (let j=0;j<5;j++) c[j]=2*radii[j]*Math.cos(2*Math.PI*centers[j]*width/sr);
+        }
+        phase+=step*period;
+        if (phase>=1) {
+          phase-=1; period=.995+.01*random(); intensity=.937+.126*random();
+        }
+        // A short closing phase excites the upper formants. Air noise
+        // decreases as each singer opens into the vowel.
+        const x=phase/.53, y=(phase-.53)/closing;
+        const pulse=x<1 ? Math.sin(Math.PI*x) : y<1 ? -(.53/closing)*Math.sin(Math.PI*y) : 0;
+        const white=2*random()-1;
+        air+=.23*(white-air);
+        pressure+=.27*(pulse*intensity-pressure);
+        let v=pressure+intake*(.75+.44*(1-opening))*(white-air);
+        for(let j=0;j<5;j++) {
+          const r2=radii[j]*radii[j];
+          v=(1-c[j]+r2)*v+c[j]*a[j]-r2*b[j];
+          b[j]=a[j];a[j]=v;
+        }
+        const envelope=smooth((t-pickup)/attack)*smooth(remaining/release)*
+          (1-(hold ? .24 : .19)*t/note.duration+.052*vibratoDepth);
+        samples[k]=envelope*(v+.21*(white-air));
+        energy+=samples[k]*samples[k];env2+=envelope*envelope;
+      }
+      const pan=center+.38*voice;
+      const gain=(answer ? .53 : voice ? .47 : .68)*Math.sqrt(env2/Math.max(energy,1e-9));
+      const l=gain*Math.sqrt((1-pan)/2),r=gain*Math.sqrt((1+pan)/2);
+      for (let k=0;k<n;k++) {
+        left[k]+=l*samples[k];right[k]+=r*samples[k];
+      }
+    }
+    // Keep the score dynamics despite differences in formant alignment.
+    let power=0;
+    for(let k=0;k<n;k++) power+=left[k]*left[k]+right[k]*right[k];
+    const level=note.volume*(hold ? .337 : .268)*Math.sqrt(n/Math.max(power,1e-9));
+    for(let k=0;k<n;k++) {left[k]*=level;right[k]*=level;}
+    return buffer;
+  }
+
+  function scheduleSungAh(ctx, destination, wetSend, note, time) {
+    if (!note.volume) return;
+    const nodes=[], own=node=>{nodes.push(trackNode(ctx,node));return node;};
+    try {
+      const source=own(ctx.createBufferSource()), dry=own(ctx.createGain());
+      source.buffer=sungAhBuffer(ctx,note);
+      dry.gain.value=note.layered && !note.legato ? .93 : note.legato ? 1 : 1.12;
+      source.connect(dry);dry.connect(destination);
+      const tail=cathedralSend(own,ctx,source,destination,wetSend,note);
+      source.start(time);
+      registerVoice(ctx,nodes,time+note.duration+tail);
+    } catch(error) {
+      for (const node of nodes) {
+        try {node.stop?.(time);} catch {}
+        try {node.disconnect();} catch {}
+        activeNodes.delete(node);
+      }
+      throw error;
+    }
+  }
+
   // One fixed-pitch saw with independent timbre and amplitude envelopes.
   function scheduleArpeggio(ctx, destination, wetSend, note, time) {
     if (!note.volume) return;
@@ -2117,7 +2216,8 @@
       } else if (note.kind === "bell") {
         scheduleNote(ctx, master, wetSend, note.freq, time, note.duration, note.volume, 0, 0, note);
       } else if (note.kind === "arpeggio") {
-        scheduleArpeggio(ctx,master,wetSend,note,time);
+        if (note.sungAh) scheduleSungAh(ctx,master,wetSend,note,time);
+        else scheduleArpeggio(ctx,master,wetSend,note,time);
       } else if (note.kind === "vowel") {
         scheduleVowel(ctx,master,wetSend,note,time);
       } else if (note.kind === "organ") {
@@ -2553,11 +2653,13 @@
       const snarePickup = version >= 54 && event.snarePickup === true;
       const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
       const fixedRoom = version >= 59;
-      const dotted = version===73 || version===74;
+      const layered = version===77 || version===78;
+      const sungAh = version===75 || version===76 || layered;
+      const dotted = version===73 || version===74 || sungAh;
       const spectralSawVoice = version===71 || dotted;
       const cathedral = version===70 || spectralSawVoice;
       const singing = version===67 || version===68 || version===69 || cathedral;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70,71,73,74].includes(version);
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70,71,73,74,75,76,77,78].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2570,6 +2672,7 @@
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
       return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
         if (note.kind==='arpeggio') {
+          if (sungAh) return {...note,time,sungAh,layered,airSeed:event.seed,dotted};
           if (spectralSawVoice) return {...note,time,cathedral:true,airSeed:event.seed,dotted};
           if (!note.organ) return cathedral ? {...note,time,cathedral:true} : {...note,time};
           // Share the existing organ registration and effects. Only shorten
@@ -2689,7 +2792,7 @@
         groups, continuation: null, sampleRate: 44100,
         minimumExportDuration: lastEnd + 2,
         exportDuration: lastEnd + roomSeconds + 0.465,
-        filename: `open-modular-${seedHex(score.seed)}-${Date.now()}.wav` };
+        filename: `open-five-${seedHex(score.seed)}-${Date.now()}.wav` };
     }
     async function start(seed, version = window.OpenModular.VERSION) {
       if (disposed) throw Error("Reload this window to play.");

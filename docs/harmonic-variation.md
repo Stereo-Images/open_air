@@ -1,6 +1,6 @@
 # Harmonic and bell variation
 
-New performances use format 38. The original Open reference is its [FM planner and selective beating rule](https://github.com/Stereo-Images/open/blob/58988323288c5c99b103f7beeacef04a63be7872/player.js#L3230). That source is read-only; the solo engine and historical Modular formats retain their sound.
+These notes describe format 38. See [Open Five](../README.md) for current arrangements. The original Open reference is its [FM planner and selective beating rule](https://github.com/Stereo-Images/open/blob/58988323288c5c99b103f7beeacef04a63be7872/player.js#L3230). That source is read-only. The solo engine and historical scores retain their sound.
 
 ## Harmonic journeys
 
