@@ -507,8 +507,10 @@
   }
 
   const spatialStates = new WeakMap();
-  function initializeNoteDrift(ctx, seed) {
-    spatialStates.set(ctx, { random: mulberry32((seed ^ 0x57E2E0) >>> 0), nodes: [] });
+  function initializeNoteDrift(ctx, seed, drumMix) {
+    const state = { random: mulberry32((seed ^ 0x57E2E0) >>> 0), nodes: [] };
+    spatialStates.set(ctx, state);
+    if (drumMix === 1) state.drums = createDrumMix(ctx, state);
   }
 
   // One trajectory per note, shared by its FM partials and both output paths.
@@ -594,7 +596,7 @@
     bus = null;
   }
 
-  function buildMixBus(seed = sessionSeed, roomSeconds = 10, roomProfile = "classic", highpass = false, mediaBridge = true, reverbHighpass = 40, version = 0) {
+  function buildMixBus(seed = sessionSeed, roomSeconds = 10, roomProfile = "classic", highpass = false, mediaBridge = true, reverbHighpass = 40, version = 0, drumMix) {
     ensureAudioContext();
     teardownBusHard();
 
@@ -634,7 +636,7 @@
 
       // Schedule the whole performance ahead of the current render quantum.
       const origin = audioContext.currentTime + 0.05;
-      initializeNoteDrift(audioContext, seed);
+      initializeNoteDrift(audioContext, seed, drumMix);
       if(version>=39&&version<=40)initializeDubRoom(audioContext,reverbNode.buffer,origin);
       if([41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58].includes(version))spatialStates.get(audioContext).referenceRoom={low:reverbLP,until:origin};
       const sendOutput = highpassOutput(audioContext, reverbSend, highpass ? 60 : 0, ownHighpass);
@@ -1339,6 +1341,12 @@
 
     modulator.connect(modGain); modGain.connect(carrier.frequency);
     carrier.connect(ampGain); ampGain.connect(lp);
+    // Duck both the bass and its room feed. Leave existing reverb tails alone.
+    const drums = spatialStates.get(ctx).drums;
+    if (drums) {
+      destination = drums.bassInput(destination);
+      wetSend = drums.bassInput(wetSend);
+    }
     lp.connect(createNoteDrift(ctx, destination, wetSend, time, duration, planned?.pan, planned?.panStart, planned?.highpassHz, planned?.roomSend));
 
     modulator.start(time); carrier.start(time);
@@ -1860,7 +1868,57 @@
   }
 
   // =========================
-  const openHats = new WeakMap(), kitGains = new WeakMap(), polishedKits = new WeakMap(), kitLevels = new WeakMap();
+  const openHats = new WeakMap(), kitGains = new WeakMap(), polishedKits = new WeakMap();
+
+  // Rectify before summing to mono so panning and phase can't cancel the key.
+  // Only the detector is filtered. The audio path has no lookahead or makeup.
+  function gainReduction(ctx, own, source, hz, transfer) {
+    const rectifier = own(ctx.createWaveShaper());
+    rectifier.curve = new Float32Array([1, 0, 1]);
+    const envelope = own(ctx.createBiquadFilter());
+    envelope.channelCountMode = 'explicit';
+    envelope.channelCount = 1;
+    envelope.type = 'lowpass';
+    envelope.frequency.value = hz;
+    envelope.Q.value = 20 * Math.log10(.5); // Critically damped.
+    const reduction = own(ctx.createWaveShaper());
+    // AudioParam adds this nonpositive control signal to unity gain.
+    const curve = new Float32Array(8193);
+    for (let i = 1; i <= 4096; i++) curve[4096 + i] = transfer(i / 4096);
+    reduction.curve = curve;
+    source.connect(rectifier);
+    rectifier.connect(envelope);
+    envelope.connect(reduction);
+    return reduction;
+  }
+
+  function compressKit(level) {
+    // 1.35:1 above -28 dBFS, with a 4 dB soft knee and at most 0.75 dB of trim.
+    const over = 20 * Math.log10(level) + 28;
+    const excess = over < -2 ? 0 : over > 2 ? over : (over + 2) ** 2 / 8;
+    return 10 ** (-Math.min(.75, excess * (1 - 1 / 1.35)) / 20) - 1;
+  }
+
+  function createDrumMix(ctx, state) {
+    const own = node => { state.nodes.push(node); return node; };
+    const kick = own(ctx.createGain()), gate = own(ctx.createGain());
+    kick.gain.value = gate.gain.value = 1;
+    const depth = 1 - 10 ** (-.9 / 20);
+    gainReduction(ctx, own, kick, 15, level => -depth * Math.tanh(level / .025)).connect(gate);
+    // One pair per bass channel, even for held notes and long offline renders.
+    const inputs = new WeakMap();
+    function bassInput(destination) {
+      if (!inputs.has(destination)) {
+        const input = own(ctx.createGain());
+        input.gain.value = 1;
+        gate.connect(input.gain);
+        input.connect(destination);
+        inputs.set(destination, input);
+      }
+      return inputs.get(destination);
+    }
+    return { kick, gate, bassInput, audible: true };
+  }
   function kitEnvelopeAt(hit,time){
     const s=hit.shoulder;
     if(s&&time<s.at)return hit.peak*Math.pow(s.level/hit.peak,Math.max(0,time-hit.time)/(s.at-hit.time));
@@ -1876,10 +1934,17 @@
     for(let i=0;i<curve.length;i++){const x=2*i/(curve.length-1)-1;curve[i]=Math.tanh(1.4*x)/1.4;}
     shape.curve=curve;shape.oversample='2x';
     const output=own(ctx.createGain());
+    const drums = spatialStates.get(ctx).drums;
+    let kick;
     input.connect(shape);
     if(foreground){
-      // Dry transients stay independent: kick peaks must not duck the hats.
       output.gain.value=1;shape.connect(output);
+      if (drums) {
+        gainReduction(ctx, own, shape, 13, compressKit).connect(output.gain);
+        kick = own(ctx.createGain());
+        kick.gain.value = 1;
+        kick.connect(drums.kick);
+      }
     }else{
       const compressor=own(ctx.createDynamicsCompressor());
       compressor.threshold.value=-24;compressor.knee.value=12;compressor.ratio.value=1.5;
@@ -1887,16 +1952,20 @@
       output.gain.value=.63; // Historical compressor gain compensation.
       shape.connect(compressor);compressor.connect(output);
     }
-    const level=own(ctx.createGain());output.connect(level);level.connect(destination);kitLevels.set(destination,level.gain);
+    const level=own(ctx.createGain());output.connect(level);level.connect(destination);
     if(ctx!==audioContext)spatialStates.get(ctx).nodes.push(...nodes);
-    polishedKits.set(destination,input);return input;
+    const kit = { input, level, kick };
+    polishedKits.set(destination,kit);return kit;
   }
   function scheduleKit(ctx, destination, note, time) {
     if(note.kind==='kit-level'){
-      polishedKit(ctx,destination,note.foregroundKit);const gain=kitLevels.get(destination);
-      if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(time);
-      else{gain.cancelScheduledValues(time);gain.setValueAtTime(gain.value,time);}
-      gain.linearRampToValueAtTime(note.level,time+.02);return;
+      const {level, kick} = polishedKit(ctx,destination,note.foregroundKit);
+      for (const {gain} of kick ? [level, kick] : [level]) {
+        if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(time);
+        else{gain.cancelScheduledValues(time);gain.setValueAtTime(gain.value,time);}
+        gain.linearRampToValueAtTime(note.level,time+.02);
+      }
+      return;
     }
     if(note.kind==='kit-stop'){
       for(const old of kitGains.get(ctx)||[])if(old.end>time){
@@ -1906,7 +1975,8 @@
       }
       kitGains.delete(ctx);openHats.delete(ctx);return;
     }
-    if(note.kitPolish)destination=polishedKit(ctx,destination,note.foregroundKit);
+    const kit = note.kitPolish && polishedKit(ctx,destination,note.foregroundKit);
+    if (kit) destination = kit.input;
     const nodes=[],own=n=>{nodes.push(trackNode(ctx,n));return n;};
     if(note.kind==='hat'&&note.quietHats){
       // Lower the complete closed/open voice, including every echo, together.
@@ -1941,6 +2011,7 @@
     if(note.foregroundKit&&['kick','hat','ride'].includes(note.kind)){
       const dry=own(ctx.createGain());dry.gain.value=10**((note.kind==='kick'?6:note.kind==='ride'?20:14)/20);
       pan.connect(dry);dry.connect(destination);
+      if (note.kind === 'kick' && kit?.kick) dry.connect(kit.kick);
     }else pan.connect(destination);
     if(note.kind==='kick') {
       const osc=own(ctx.createOscillator());osc.type='sine';
@@ -2465,7 +2536,7 @@
       const masterInput = sessionSnapshot.highpass ? createHighpass(offlineCtx, 12, ownHighpass) : offlineMaster;
       if (sessionSnapshot.highpass) masterInput.connect(offlineMaster);
       offlineMaster.connect(offlineCtx.destination);
-      initializeNoteDrift(offlineCtx, sessionSnapshot.seed);
+      initializeNoteDrift(offlineCtx, sessionSnapshot.seed, sessionSnapshot.drumMix);
       if(sessionSnapshot.modular&&sessionSnapshot.version>=39&&sessionSnapshot.version<=40)initializeDubRoom(offlineCtx,offlineReverb.buffer,0,exportDuration);
       if(sessionSnapshot.modular&&[41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58].includes(sessionSnapshot.version))spatialStates.get(offlineCtx).referenceRoom={low:offlineReverbLP,until:0};
       const sendOutput = highpassOutput(offlineCtx, offlineSend, sessionSnapshot.highpass ? 60 : 0, ownHighpass);
@@ -2786,7 +2857,7 @@
       groups.at(-1).ending = true;
       const lastEnd = Math.max(...groups.flatMap(g => g.notes.map(n => n.time + n.duration)));
       const roomSeconds = window.OpenModular.roomSeconds(score.version);
-      return { modular: true, version: score.version, highpass: score.version >= 12,
+      return { modular: true, version: score.version, drumMix: score.drumMix, highpass: score.version >= 12,
         roomSeconds, roomProfile: window.OpenModular.roomProfile(score.version),
         seed: score.seed, tone: score.tone, density: 0.12,
         groups, continuation: null, sampleRate: 44100,
@@ -2794,7 +2865,7 @@
         exportDuration: lastEnd + roomSeconds + 0.465,
         filename: `open-five-${seedHex(score.seed)}-${Date.now()}.wav` };
     }
-    async function start(seed, version = window.OpenModular.VERSION) {
+    async function start(seed, version = window.OpenModular.VERSION, drumMix) {
       if (disposed) throw Error("Reload this window to play.");
       ensureAudioContext();
       const request = ++startRequest, ctx = audioContext;
@@ -2803,7 +2874,7 @@
       if (ctx.state !== "running") throw Error("Audio could not start. Press Play to try again.");
       stopAllManual(true);
       sessionSnapshot = null;
-      buildMixBus(seed, window.OpenModular.roomSeconds(version), window.OpenModular.roomProfile(version), version >= 12, false, version >= 34 ? 180 : 40, version);
+      buildMixBus(seed, window.OpenModular.roomSeconds(version), window.OpenModular.roomProfile(version), version >= 12, false, version >= 34 ? 180 : 40, version, drumMix);
       currentVersion = version;
       automateMix(bus.masterGain, bus.reverbSend, bus.origin, 0.12);
       isPlaying = true;
@@ -2826,6 +2897,12 @@
       const now = audioContext.currentTime;
       const channels = bus.channels ??= new Map();
       const solo = rows.some(row => row.mode === 'solo');
+      const drums = spatialStates.get(audioContext).drums;
+      if (drums) {
+        const audible = rows.some(row => row.kind === 'drums' && row.audible);
+        if (audible !== drums.audible) fade(drums.gate.gain, audible ? 1 : 0, now);
+        drums.audible = audible;
+      }
       for (const row of rows) {
         if (channels.has(row.id)) continue;
         const sendTo = destination => {
@@ -2901,7 +2978,7 @@
       },
       async replay(input) {
         const performance = scorePerformance(input);
-        if (!await start(performance.seed, performance.version)) return false;
+        if (!await start(performance.seed, performance.version, performance.drumMix)) return false;
         const request = startRequest, granular = hasGranular(performance.groups);
         if (granular) {
           await prepareGranular(performance.groups);

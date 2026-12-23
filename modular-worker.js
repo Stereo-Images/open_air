@@ -1,12 +1,13 @@
 /* A shared conductor, with one explicitly started audio host for every voice. */
 "use strict";
-importScripts("modular-core.js?v=five-95");
+importScripts("modular-core.js?v=five-96");
 const { ArpeggioStudyEnsemble, OpenHatStudyEnsemble, clock } = OpenModular;
 const clients = new Map();
 let ensemble = null, host = null, nextId = 0, lastState = 0, performanceLength = null, performanceRecipe = null;
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 function send(client, data) { try { client.port.postMessage(data); } catch { disconnect(client, clock()); } }
 function broadcast(data) { for (const client of clients.values()) send(client, data); }
+const withDrumMix = data => data ? { ...data, drumMix: OpenModular.DRUM_MIX } : null;
 
 // Monitor the players without changing membership, events or random draws.
 // The automatic bass can share an event owner with an organ voice.
@@ -130,8 +131,8 @@ self.onconnect = ({ ports: [port] }) => {
           break;
         case "disconnect": disconnect(client, now); broadcast(state()); break;
         case "ping": send(client, { type: "pong" }); break;
-        case "performance": send(client, { type: "recipe", request: data.request, recipe: host ? ensemble?.exportRecipe() : performanceRecipe }); break;
-        case "score": send(client, { type: "score", request: data.request, score: ensemble?.snapshot(now) || null }); break;
+        case "performance": send(client, { type: "recipe", request: data.request, recipe: withDrumMix(host ? ensemble?.exportRecipe() : performanceRecipe) }); break;
+        case "score": send(client, { type: "score", request: data.request, score: withDrumMix(ensemble?.snapshot(now)) }); break;
       }
     } catch (error) { send(client, { type: "error", message: error.message }); }
   };

@@ -175,7 +175,15 @@ Long performances with a drummer add one muted three-tap snare pickup before the
 
 Both hat sounds and their echoes stay at 70% of their earlier level. The ride remains silent.
 
-The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its upper body harmonics are reduced, and a separate damper fades the sustained body out within **300 ms**. The independent **12 ms** attack retains its level and shape, so the pulse stays defined while the body is quieter, darker and shorter. Its existing **6 dB** dry lift remains. Hats gain **14 dB** on their dry path, a brief **6 ms** body shoulder and a small seeded noise component alongside the six-oscillator metallic bank; their high-pass opens to **5.5 kHz**. The shared kit compressor is removed for new performances so the kick does not duck the hat attacks. Gentle saturation still rounds the combined kit peaks.
+The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its upper body harmonics are reduced, and a separate damper fades the sustained body out within **300 ms**. The independent **12 ms** attack retains its level and shape, so the pulse stays defined while the body is quieter, darker and shorter. Its existing **6 dB** dry lift remains. Hats gain **14 dB** on their dry path, a brief **6 ms** body shoulder and a small seeded noise component alongside the six-oscillator metallic bank. Their high-pass opens to **5.5 kHz**.
+
+### Drum bus and bass
+
+In new Short and Long performances, the kick, snare, open and closed hats and all hat echoes share one stereo drum bus. After the existing gentle saturation, a **1.35:1** compressor softens the body of the louder hits. It has a **−28 dBFS** threshold, a **4 dB** soft knee and a maximum reduction of **0.75 dB**. Both channels follow the same envelope. There is no lookahead or makeup gain, and the drummer’s maximum level and master gain stay the same.
+
+The kick alone briefly lowers the bass by up to **0.9 dB**. The dip follows the kick’s actual level and decay. It affects the bass and its send to the room. Notes already hanging in the reverb keep ringing. Muting the drummer, turning the drums down to zero or soloing the bass leaves the bass unducked.
+
+Live play, replay and WAV export use the same processing. New scores and full-performance recipes carry `drumMix: 1`. Older files without that field retain their original mix.
 
 Eight alternating hat echoes retain their dotted-eighth timing and 38% feedback-equivalent decay. They branch before the new dry gains, making the immediate hits more prominent relative to their echoes. The drummer's **0–100%** level controls the whole kit and echoes together over a **20 ms** ramp. Without a drummer, the pitched ensemble continues alone.
 

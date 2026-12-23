@@ -4,6 +4,19 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const core=require('../modular-core');
 function generate(recipe){let result;const scope={OpenModular:core,importScripts(){},self:{postMessage(x){result=x}}};vm.runInNewContext(fs.readFileSync(require.resolve('../modular-export-worker.js'),'utf8'),scope);scope.self.onmessage({data:recipe});assert.ok(result.score,result.error);return result.score;}
+for (const length of ['short', 'long']) test(length + ' drum mix travels with the recipe without changing the score', () => {
+  const Planner = length === 'short' ? core.ArrivalStudyEnsemble : core.ConnectedStudyEnsemble;
+  const e = new Planner({seed:42,tone:121,now:0,arrangement:'layered-ah'});
+  for (const [id,seed] of [['w0',81],['w1',217]]) e.join(id,{seed,length,now:0});
+  e.join('d',{role:'drummer',seed:91,length,level:1,now:0});
+  const recipe = e.exportRecipe(), old = JSON.parse(JSON.stringify(generate(recipe)));
+  assert.ok(!('drumMix' in old));
+  const current = JSON.parse(JSON.stringify(generate({...recipe,drumMix:core.DRUM_MIX})));
+  assert.deepEqual(current, {...old,drumMix:1});
+  assert.deepEqual(core.validateScore(current), current);
+  assert.throws(() => core.validateScore({...current,drumMix:2}), /drum mix/);
+});
+
 for(const length of ['short','long','infinite']) test(`full ${length} export continues beyond capture time and repeats exactly`,()=>{
  const e=new core.Ensemble({seed:42,tone:121,now:0});
  for(let i=0;i<4;i++)e.join('w'+i,{seed:81+i*136,length,now:i});

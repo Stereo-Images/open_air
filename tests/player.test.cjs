@@ -198,6 +198,55 @@ function modularAudioHarness() {
   return h;
 }
 
+test('drum bus links the stereo kit, keys both bass paths from the kick and follows live mute', async () => {
+  const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
+  const { ArrivalStudyEnsemble, DRUM_MIX } = h.sandbox.OpenModular;
+  const e = new ArrivalStudyEnsemble({seed:42, tone:121, now:0, arrangement:'layered-ah'});
+  e.join('a', {seed:81, length:'short', now:0});
+  e.join('b', {seed:217, length:'short', now:0});
+  e.join('d', {role:'drummer', seed:91, length:'short', level:.7, now:0});
+  for (let i=0; i<600; i++) e.plan(i/5);
+  await audio.start(42, 77, DRUM_MIX);
+  const ctx = h.contexts[0], bus = h.api.state().bus;
+  const monitor = audible => audio.setMix([{id:'bass',audible:true}, {id:'d',kind:'drums',audible}]);
+  monitor(true);
+  for (const kind of ['bass','kit-level','hat','snare','kick']) {
+    const event = e.events.find(ev => ev.notes[0].kind === kind);
+    assert.ok(event, kind);
+    assert.ok(audio.schedule({...event, at:1}));
+  }
+  const filters = ctx.nodes.filter(n => n.kind === 'filter' && n.channelCountMode === 'explicit');
+  assert.equal(filters.length, 2);
+  const [key, compressor] = filters;
+  for (const filter of filters) {
+    assert.equal(filter.channelCount, 1);
+    const curve = filter.connections[0].curve;
+    assert.equal(curve[4096], 0);
+    assert.ok(curve.every(delta => delta <= 0 && delta >= -.1));
+  }
+  const trim = compressor.connections[0].connections[0];
+  const output = ctx.nodes.find(n => n.gain === trim);
+  assert.equal(output.connections[0].connections[0], bus.channels.get('d').dry);
+  const gate = key.connections[0].connections[0];
+  const bass = bus.channels.get('bass');
+  assert.equal(gate.connections.length, 2);
+  for (const target of [bass.dry,bass.wet]) {
+    assert.ok(ctx.nodes.some(n => gate.connections.includes(n.gain) && n.connections.includes(target)));
+  }
+  const sends = ctx.nodes.filter(n => n.kind === 'gain' &&
+    n.gain.events.some(([method, value]) => method === 'ramp' && value === .7));
+  assert.equal(sends.length, 2); // Kit level and kick send.
+  const kick = ctx.nodes.find(n => n.gain.value === 10**(6/20));
+  const kickSend = sends.find(n => kick.connections.includes(n));
+  assert.deepEqual(ctx.nodes.filter(n => n.connections.includes(kickSend)), [kick]);
+  monitor(false);
+  assert.deepEqual(gate.gain.events.at(-1), ['ramp',0,.02]);
+  monitor(true);
+  assert.deepEqual(gate.gain.events.at(-1), ['ramp',1,.02]);
+  audio.stop(); h.advance(.2);
+  assert.ok(gate.disconnected && output.disconnected);
+});
+
 test('live mixer gates both organ paths and all drum echoes without muting the bass or restarting notes', async () => {
   const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
   const {PulseStudyEnsemble} = h.sandbox.OpenModular;

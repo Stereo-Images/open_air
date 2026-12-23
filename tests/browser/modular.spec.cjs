@@ -306,6 +306,7 @@ test('saved scores contain every voice, replay independently, and export real no
   expect(new Set(score.events.filter(e=>e.performer!=='arpeggio').map(e=>e.performer)).size).toBe(2);
   expect(score.events.some(e=>e.performer==='arpeggio')).toBe(true);
   expect(score.version).toBe(77);
+  expect(score.drumMix).toBe(1);
   await page.locator('#modularStop').click();
   await page.locator('#loadScore').setInputFiles({ name: 'ensemble.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(score)) });
   await expect(page.locator('#loadedScoreStatus')).toContainText('3 tracks');
@@ -359,6 +360,7 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const scoreBytes = await fs.readFile(await scoreFile.path());
   const score = validateScore(JSON.parse(scoreBytes.toString('utf8')));
   expect(score.version).toBe(77);
+  expect(score.drumMix).toBe(1);
   const voice=score.events.filter(e=>e.performer==='arpeggio');
   expect(voice.length).toBeGreaterThan(12);
   expect(voice.every(e=>Number.isInteger(e.notes[0].bpm))).toBe(true);
@@ -949,6 +951,58 @@ test('native foreground kit has a stronger dry floor, audible hats and silent mu
  expect(levels.ride45.energy/levels.hat45.energy).toBeGreaterThan(.5);
  expect(levels.ride45.energy/levels.hat45.energy).toBeLessThan(8);
  console.log('Foreground drum balance',levels);
+});
+
+test('native drum bus keeps the attack and level while only audible kicks duck a held bass', async ({page}) => {
+  test.setTimeout(180000);
+  await open(page, 'drum-bus');
+  const bass = {kind:'bass', freq:60.5, duration:3, volume:.0648, tension:0, instability:0,
+    production:{panStart:0,panEnd:0,brightness:.2,roomSend:.25},
+    envelope:{shape:'bass-block',attack:.025,decay:2.975,body:.65,release:.6}};
+  const kick = {kind:'kick',bpm:121,duration:.42,velocity:.58,open:false,choke:.012,pan:0,cutoff:360};
+  const drums = [
+    {time:.3, notes:[kick]},
+    {time:.9, hatShade:0, notes:[{...kick,kind:'hat',open:true,cutoff:10300,duration:.13,pan:.2}]},
+    {time:1.3, notes:[{...kick,kind:'snare',velocity:.32,cutoff:4500,duration:.14,pan:-.12}]},
+    {time:1.7, notes:[{kind:'kit-level',duration:.02,level:0}]},
+    {time:2, notes:[kick]}
+  ];
+  async function render(events, current) {
+    const score = validateScore({format:'open-modular', version:77, seed:42, tone:121,
+      ...(current ? {drumMix:1} : {}),
+      events:events.map(e => ({...e, performer:e.notes[0] === bass ? 'p' : 'd', seed:42,
+        spectralMotion:{seed:42,clock:e.time,level:0,target:1}}))});
+    const download = page.waitForEvent('download');
+    await page.evaluate(s => OpenModularAudio.export(s), score);
+    const wav = await fs.readFile(await (await download).path());
+    expect(wav.readUInt32LE(24)).toBe(44100);
+    return new Int16Array(wav.buffer, wav.byteOffset + 44, 44100 * 2 * 2.4);
+  }
+  const old = await render(drums, false), kit = await render(drums, true);
+  const sustained = {time:.05, notes:[bass]};
+  const alone = await render([sustained], false), mix = await render([sustained, ...drums], true);
+  function dbChange(a, b, from, to, subtract) {
+    let before = 0, after = 0;
+    for (let i = Math.round(from*88200); i < Math.round(to*88200); i++) {
+      before += a[i] ** 2;
+      after += (b[i] - (subtract ? subtract[i] : 0)) ** 2;
+    }
+    return 10 * Math.log10(after / before);
+  }
+  const peak = a => a.reduce((max,x) => Math.max(max, Math.abs(x)), 0);
+  // Allow one quantization step between independent 16-bit renders.
+  expect(Math.abs(peak(kit) - peak(old))).toBeLessThanOrEqual(1);
+  let attackDifference = 0;
+  for (let i = 0; i < 88200 * .315; i++) attackDifference = Math.max(attackDifference, Math.abs(kit[i] - old[i]));
+  expect(attackDifference).toBeLessThanOrEqual(1);
+  expect(dbChange(old, kit, .32, .38)).toBeLessThan(-.02);
+  expect(Math.abs(dbChange(old, kit, .1, 1.7))).toBeLessThan(.15);
+  const dip = dbChange(alone, mix, .335, .375, kit);
+  expect(dip).toBeLessThan(-.5);
+  expect(dip).toBeGreaterThan(-1);
+  for (const time of [.2, .6, .92, 1.32, 2.03]) {
+    expect(Math.abs(dbChange(alone, mix, time, time+.06, kit))).toBeLessThan(.05);
+  }
 });
 
 test('native muted kick reduces sustained body while retaining attack contrast and silent mute tails',async({page})=>{
