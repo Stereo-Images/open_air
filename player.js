@@ -1412,7 +1412,7 @@
     // Duck both the bass and its room feed. Leave existing reverb tails alone.
     const drums = spatialStates.get(ctx).drums;
     if (drums) {
-      destination = drums.bassInput(destination);
+      destination = drums.dryBassInput(destination);
       wetSend = drums.bassInput(wetSend);
     }
     lp.connect(createNoteDrift(ctx, destination, wetSend, time, duration, planned?.pan, planned?.panStart, planned?.highpassHz, planned?.roomSend));
@@ -1998,7 +1998,35 @@
       }
       return inputs.get(destination);
     }
-    return { kick, gate, bassInput, audible: true };
+    // Mix B changes the direct bass stem, leaving its room feed and the
+    // kick-driven sidechain alone. One fader covers notes held over a turn.
+    const direct = own(ctx.createGain());
+    direct.gain.value = 1;
+    let output, until = -Infinity;
+    function dryBassInput(destination) {
+      const input = bassInput(destination);
+      if (input !== output) {
+        if (output) direct.disconnect();
+        direct.connect(input);
+        output = input;
+      }
+      return direct;
+    }
+    function halfTimeBar(time, bpm) {
+      const gain = direct.gain, level = 10 ** (-1 / 20), edge = .02;
+      if (Math.abs(time - until) < .03) {
+        // The scheduler sees the next downbeat ahead of time. Extend the
+        // plateau instead of letting the level pulse at each bar line.
+        gain.cancelScheduledValues(until - edge - .001);
+      } else {
+        gain.setValueAtTime(1, time);
+        gain.linearRampToValueAtTime(level, time + edge);
+      }
+      until = time + 240 / bpm;
+      gain.setValueAtTime(level, until - edge);
+      gain.linearRampToValueAtTime(1, until);
+    }
+    return { kick, gate, bassInput, dryBassInput, halfTimeBar, audible: true };
   }
   function kitEnvelopeAt(hit,time){
     const s=hit.shoulder;
@@ -2107,6 +2135,8 @@
   }
 
   function scheduleKit(ctx, destination, note, time) {
+    if (note.kind === 'kick' && note.halfTimeBass)
+      spatialStates.get(ctx).drums?.halfTimeBar(time, note.bpm);
     if(note.kind==='kit-level'){
       const {level, kick} = polishedKit(ctx,destination,note.foregroundKit);
       for (const {gain} of kick ? [level, kick] : [level]) {

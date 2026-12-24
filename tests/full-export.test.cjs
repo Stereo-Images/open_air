@@ -39,3 +39,30 @@ for(const length of ['short','long','infinite']) test(`full ${length} export con
  for(const id of [...e.members.keys()])e.leave(id,30);
  assert.deepEqual(e.exportRecipe(),recipe);
 });
+
+for (const length of ['short', 'long']) test(length + ' bass trim follows the settled half-time bars in live and exported scores', () => {
+  const Planner = length === 'short' ? core.ArrivalStudyEnsemble : core.ConnectedStudyEnsemble;
+  const study = new Planner({ seed: 42, tone: 121, now: 0, arrangement: 'recorded-ah', halfTimeBass: true });
+  for (let i = 0; i < 4; i++) study.join('w' + i, { seed: 81 + 136*i, length, now: 0 });
+  study.join('d', { role: 'drummer', seed: 91, length, level: 1, now: 0 });
+  const recipe = { ...study.exportRecipe(), drumMix: core.DRUM_MIX };
+  assert.equal(recipe.halfTimeBass, true);
+  const muted = generate({ ...recipe, drummer: null });
+  assert.ok(!muted.events.some(e => e.notes[0].halfTimeBass));
+  for (let i = 0; i < 4600 && study.members.size; i++) study.plan(i/5);
+  const score = core.validateScore({ ...study.snapshot(920), drumMix: core.DRUM_MIX });
+  assert.deepEqual(score, JSON.parse(JSON.stringify(generate(recipe))));
+  const bars = score.events.filter(e => e.notes[0].halfTimeBass);
+  const w = study.drumWindows.at(-1), beat = 60 / w.bpm;
+  const start = length === 'short' ? w.halfTimeAt : study.rhythmShiftAt + 64 * beat;
+  const end = length === 'short' ? w.end : w.barPlans.find(p => p.at > start && p.kickSteps.length < 2).at;
+  assert.ok(Math.abs(bars[0].time + study.events[0].at - start) < 1e-6);
+  assert.ok(Math.abs(bars.at(-1).time + study.events[0].at + 4 * beat - end) < 1e-6);
+  const oldRecipe = { ...recipe };
+  delete oldRecipe.halfTimeBass;
+  const legacy = JSON.parse(JSON.stringify(generate(oldRecipe)));
+  for (const event of bars) delete event.notes[0].halfTimeBass;
+  assert.deepEqual(legacy, score);
+  bars[0].notes[0].halfTimeBass = 2;
+  assert.throws(() => core.validateScore(score), /supported Open Air score/);
+});

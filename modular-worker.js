@@ -1,6 +1,6 @@
 /* A shared conductor, with one explicitly started audio host for every voice. */
 "use strict";
-importScripts("modular-core.js?v=air-102");
+importScripts("modular-core.js?v=air-104");
 const { ArpeggioStudyEnsemble, OpenHatStudyEnsemble, clock } = OpenModular;
 const clients = new Map();
 let ensemble = null, host = null, nextId = 0, lastState = 0, performanceLength = null, performanceRecipe = null;
@@ -100,7 +100,7 @@ self.onconnect = ({ ports: [port] }) => {
           const Planner = data.arrangement === 'cathedral' || OpenModular.isVocalLine(data.arrangement) ?
             (short ? OpenModular.ArrivalStudyEnsemble : OpenModular.ConnectedStudyEnsemble) :
             ['arpeggio','organ-arp'].includes(data.arrangement) ? ArpeggioStudyEnsemble : OpenHatStudyEnsemble;
-          ensemble = new Planner({ seed: data.seed >>> 0, tone: data.tone, now, arrangement:data.arrangement });
+          ensemble = new Planner({ seed: data.seed >>> 0, tone: data.tone, now, arrangement:data.arrangement, halfTimeBass:true });
           host = client.id;
           performanceLength = client.config.length;
           for (const player of players) ensemble.join(player.id, { seed: newSeed(), ...player.config, now });

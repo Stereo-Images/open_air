@@ -4453,7 +4453,17 @@
     constructor(options) {
       super(options);
       this.snareFreeTurn = options.snareFreeTurn !== false;
+      this.halfTimeBass = options.halfTimeBass === true;
       if (options.arrangement === 'original') this.arrangement = 'original';
+    }
+    // Mark the downbeat only while the kick is actually on beats 1 and 3.
+    // The sixteen-bar ramp and the sparse kicks in the coda keep unity gain.
+    markHalfTimeBar(first, at, beat) {
+      if (!this.halfTimeBass) return;
+      const kicks = this.kitPending.slice(first).filter(e => e.notes[0].kind === 'kick');
+      if (kicks.length === 2 && Math.abs(kicks[0].at - at) < 1e-5 &&
+          Math.abs(kicks[1].at - at - 2 * beat) < 1e-5)
+        kicks[0].notes[0].halfTimeBass = true;
     }
     // Omit the snare only after voicing the bar. Hat accents still leave
     // space on the backbeat and all other seeded hits stay identical.
@@ -4473,6 +4483,7 @@
       const plan = w.barPlans.at(-1), beat = 60 / w.bpm;
       const short = this.form.short;
       if (plan.rampBar !== undefined) this.omitTurnSnares(first);
+      else if (plan.rhythmShift) this.markHalfTimeBar(first, plan.at, beat);
       if (plan.rampBar === 15) {
         const halfway = this.origin + this.studySeconds[short ? 'short' : 'long'] / 2;
         const grid = short ? 1 : 4;
@@ -4538,6 +4549,7 @@
       // The worker can request the recipe before the first planning tick.
       const short=this.form?.short ?? recipe.players.every(p=>p.length==='short');
       return {...recipe,planner:'open-hat-study',
+        ...(this.halfTimeBass ? {halfTimeBass:true} : {}),
         ...(this.snareFreeTurn && short ? {snareFreeTurn:true} : {})};
     }
     snapshot(now) { return {...super.snapshot(now),version:68}; }
@@ -5306,6 +5318,7 @@
         const index=Math.round((at-w.halfTimeAt)/(4*beat));
         const first=this.kitPending.length;
         this.planFinalBar(index,beat,add,at,w.bpm);
+        this.markHalfTimeBar(first, at, beat);
         this.omitTurnSnares(first);
         w.barPlans.push({bar,at,kickSteps:[0,2],triplet:false});
         return;
@@ -5665,7 +5678,10 @@
           if(n.windowGain!==undefined&&!number(n.windowGain,.05,1))fail();
           if(n.accentGain!==undefined&&(input.version<28||!number(n.accentGain,1,input.version>=33?3.5:3)))fail();
           if(n.bpm!==undefined&&(input.version<28||!number(n.bpm,60,180)))fail();
-          return {kind:n.kind,duration:n.duration,velocity:n.velocity,open:n.open,choke:n.choke,pan:n.pan,cutoff:n.cutoff,windowGain:n.windowGain??1,...(n.accentGain!==undefined?{accentGain:n.accentGain}:{}),...(n.bpm!==undefined?{bpm:n.bpm}:{})};
+          if (n.halfTimeBass !== undefined &&
+              (!openHats || n.kind !== 'kick' || n.halfTimeBass !== true || !number(n.bpm,110,130))) fail();
+          return {kind:n.kind,duration:n.duration,velocity:n.velocity,open:n.open,choke:n.choke,pan:n.pan,cutoff:n.cutoff,windowGain:n.windowGain??1,
+            ...(n.halfTimeBass ? {halfTimeBass:true} : {}),...(n.accentGain!==undefined?{accentGain:n.accentGain}:{}),...(n.bpm!==undefined?{bpm:n.bpm}:{})};
         }
         if (arpeggio && n?.kind === 'arpeggio') {
           const introHold=n.introHold===true;

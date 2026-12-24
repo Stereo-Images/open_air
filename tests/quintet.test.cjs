@@ -17,8 +17,17 @@ test('the ordinary Bright Short draw, the listening link and the saved C take ma
   // Pin every event in the approved Short, including the opening and final open hat.
   // Browser and Node math libraries can differ in their last floating-point
   // bits. Normalize for the fixture only. Never round the score being played.
-  const normalized = JSON.stringify(score, (_, value) =>
-    typeof value === 'number' ? Number(value.toFixed(9)) : value);
+  const marks = score.events.filter(e => e.notes[0].halfTimeBass);
+  assert.equal(marks.length, 6);
+  for (const [bar, event] of marks.entries()) {
+    assert.equal(event.notes[0].kind, 'kick');
+    assert.ok(Math.abs(event.time - (2.2 + (48 + bar) * 240 / 121)) < 1e-7);
+  }
+  // Keep the original fingerprint for every musical parameter.
+  const normalized = JSON.stringify(score, (key, value) => {
+    if (key === 'halfTimeBass') return undefined;
+    return typeof value === 'number' ? Number(value.toFixed(9)) : value;
+  });
   assert.equal(createHash('sha256').update(normalized).digest('hex'),
     '85d428a68ea0975ed8ee358945bb62a951176df2350c797b2e3ea323face9429');
   const kick = score.events.find(e => e.notes[0].kind === 'kick');
@@ -51,6 +60,18 @@ test('all six choices use ordinary harmonic routes, preserve the roster and draw
       });
       assert.notEqual(next.score.seed, seed);
       assert.equal(next.duration, duration);
+      for (const {score} of [reference, next]) {
+        const bars = score.events.filter(e => e.notes[0].halfTimeBass);
+        assert.ok(duration === 'long' ? bars.length > 6 : bars.length === 6);
+        const beat = 60 / bars[0].notes[0].bpm;
+        for (const [i, event] of bars.entries()) {
+          assert.ok(Math.abs(event.time - bars[0].time - i * 4 * beat) < 1e-6);
+          const kicks = score.events.filter(e => e.notes[0].kind === 'kick' &&
+            e.time >= event.time - 1e-6 && e.time < event.time + 4 * beat - 1e-6);
+          assert.equal(kicks.length, 2);
+          assert.ok(Math.abs(kicks[1].time - event.time - 2 * beat) < 1e-6);
+        }
+      }
       assert.equal(next.character, character);
       assert.equal(new Planner({ seed: next.score.seed, now: 0, tone: 121, arrangement: 'recorded-ah' }).route.name, route);
       assert.deepEqual(fromLink(next.search), next);

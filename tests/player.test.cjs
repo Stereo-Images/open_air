@@ -2931,3 +2931,36 @@ test('stem exports share one time range, preserve stereo sample levels and never
       [0, 0, 2097152, -1048576, -8388608, 8388607, 0, 0]);
   }
 });
+
+test('half-time holds one 1 dB dry bass reduction across bar lines and releases it at the exit', async () => {
+  const { score } = require('../quintet.js').fromLink('?take=42');
+  const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
+  const marks = score.events.filter(e => e.notes[0].halfTimeBass);
+  const bass = score.events.find(e => e.notes[0].kind === 'bass' && Math.abs(e.time - marks[0].time) < 1e-6);
+  const level = 10 ** (-1 / 20), bar = 240 / marks[0].notes[0].bpm;
+  await audio.start(score.seed, score.version, score.drumMix);
+  const ctx = h.contexts[0], bus = h.api.state().bus;
+  // A note is already ringing when the first downbeat arrives.
+  assert.ok(audio.schedule({ ...bass, at: .1 }));
+  for (const event of marks) {
+    assert.ok(audio.schedule({ ...event, at: 1 }));
+    h.advance(bar);
+  }
+  const faders = ctx.nodes.filter(n => n.gain.events.some(([op, v]) => op === 'ramp' && v === level));
+  assert.equal(faders.length, 1);
+  const direct = faders[0];
+  assert.ok(direct.connections[0].connections.includes(bus.masterInput));
+  assert.ok(!direct.connections[0].connections.includes(bus.reverbSend));
+  // Apply cancellations to the stub's recorded AudioParam calls.
+  let automation = [];
+  for (const event of direct.gain.events) {
+    if (event[0] === 'cancel') automation = automation.filter(e => e[2] < event[1]);
+    else automation.push(event);
+  }
+  assert.deepEqual(automation.map(([op, value]) => [op, value]),
+    [['set', 1], ['ramp', level], ['set', level], ['ramp', 1]]);
+  assert.ok(Math.abs(automation.at(-1)[2] - (1 + marks.length * bar)) < 1e-6);
+  audio.stop();
+  h.advance(.2);
+  assert.ok(direct.disconnected);
+});

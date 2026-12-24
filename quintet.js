@@ -8,7 +8,7 @@
 
   function planner(duration, seed, tone = 121) {
     const Planner = duration === 'short' ? core.ArrivalStudyEnsemble : core.ConnectedStudyEnsemble;
-    return new Planner({ seed, tone, now: 0, arrangement: 'recorded-ah' });
+    return new Planner({ seed, tone, now: 0, arrangement: 'recorded-ah', halfTimeBass: true });
   }
 
   function compose(study, duration, members) {

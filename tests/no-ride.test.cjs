@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process'),core=require('../modular-core');
-function make(seed,length,count=4,tone=121,Planner=core.NoRideStudyEnsemble,drummer=true,arrangement){
- const e=new Planner({seed,tone,now:0,arrangement});
+function make(seed,length,count=4,tone=121,Planner=core.NoRideStudyEnsemble,drummer=true,arrangement,halfTimeBass=false){
+ const e=new Planner({seed,tone,now:0,arrangement,halfTimeBass});
  for(let i=0;i<count;i++)e.join('w'+i,{seed:81+i*136,length,now:0});
  if(drummer)e.join('d',{role:'drummer',seed:91,length,level:1,now:0});return e;
 }
@@ -65,6 +65,7 @@ test('ordinary Play generates Luminous through the shared worker for '+length+' 
  const host=clients[0];host.send({type:'play',tone:121,seed:42,arrangement});
  host.send({type:'performance',request:1});const recipe=host.messages.find(m=>m.type==='recipe').recipe;
  assert.equal(recipe.drumMix,2);
+ assert.equal(recipe.halfTimeBass,true);
  assert.equal(recipe.vocalOpening,recorded && arc ? 'ninth-seventh' : undefined);
  assert.equal(recipe.planner,arc?'arrival-study':cathedral?'connected-study':arrangement?'arpeggio-study':'open-hat-study');assert.equal(draws.length,0);
  for(let i=0;i<4600;i++){now=i/5;host.send({type:'ping'});tick();}
@@ -75,5 +76,5 @@ test('ordinary Play generates Luminous through the shared worker for '+length+' 
  const normalized=core.validateScore({...score,events:score.events.map(e=>({...e,performer:names.get(e.performer)??e.performer}))});
  assert.equal(normalized.version,recorded ? (arc?79:80) : layered ? (arc?77:78) : ah ? (arc?75:76) : arc?73:cathedral?74:arrangement?69:68);
  const Planner=arc?core.ArrivalStudyEnsemble:cathedral?core.ConnectedStudyEnsemble:arrangement?core.ArpeggioStudyEnsemble:core.OpenHatStudyEnsemble;
- assert.deepEqual(normalized,{...run(make(42,length,4,121,Planner,true,arrangement)),drumMix:2});
+ assert.deepEqual(normalized,{...run(make(42,length,4,121,Planner,true,arrangement,recipe.halfTimeBass)),drumMix:2});
 });

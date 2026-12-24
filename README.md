@@ -34,7 +34,7 @@ The main window is **Bell**. Each other player can open in its own window. All f
 | --- | --- |
 | Bell | The lead bell line |
 | Organ | All organ notes together |
-| Bass | The low part with the kick’s gentle gain reduction |
+| Bass | The low part with gentle kick ducking and a 1 dB reduction in half-time |
 | Voice | The sung line, its dotted delay and early reflections |
 | Drums | Kick, hats and snare with drum bus processing, hat echoes and snare ambience |
 
@@ -215,11 +215,13 @@ The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its uppe
 
 In new Short and Long performances, the kick, snare, open and closed hats and all hat echoes share one stereo drum bus. After the existing gentle saturation, a **1.35:1** compressor softens the body of the louder hits. It has a **−28 dBFS** threshold, a **4 dB** soft knee and a maximum reduction of **0.75 dB**. Both channels follow the same envelope. There is no lookahead or makeup gain, and the drummer’s maximum level and master gain stay the same.
 
+During half-time the direct bass sits **1 dB lower**. In [Bright Short 42](https://stereo-images.github.io/open_modular/?take=42) that is the six-bar final chorus, from **1:37.41 to 1:49.31**. In Long the bass stays at its original level through the sixteen-bar slowdown. The reduction begins when the kick settles on beats one and three and ends when that pattern breaks up. The drummer sets the timing for each performance. A 20 ms fade at each boundary keeps sustained notes smooth, with no gain change between consecutive bars. The shared room send stays at its previous level.
+
 The kick alone briefly lowers the bass by up to **0.9 dB**. The dip follows the kick’s actual level and decay. It affects the bass and its send to the room. Notes already hanging in the reverb keep ringing. Muting the drummer, turning the drums down to zero or soloing the bass leaves the bass unducked.
 
 A low, falling drum tone and a sharper wire sound reinforce the snare just after the stick attack. Only the wires feed a short stereo room with a 19 ms pre-delay. The return sits 17 dB down, with a shorter, quieter response on ghost notes and pickups. Both paths go through the drum bus and follow its mute and level controls.
 
-Live play, replay and WAV export use the same processing. New scores and full-performance recipes carry `drumMix: 2`. Revision 1 keeps the earlier snare with the same compression and bass ducking. Files without a mix revision keep the original signal path.
+Live play, replay and WAV export use the same processing. New scores and full-performance recipes carry `drumMix: 2`. New recipes also carry `halfTimeBass: true`. A matching marker on the first kick of each half-time bar controls the same bass fader during playback and stem export. Previously saved scores and recipes without these markers retain their original bass balance. Revision 1 keeps the earlier snare with the same compression and bass ducking. Files without a mix revision keep the original signal path.
 
 Eight alternating hat echoes retain their dotted-eighth timing and 38% feedback-equivalent decay. They branch before the new dry gains, making the immediate hits more prominent relative to their echoes. The drummer's **0–100%** level controls the whole kit and echoes together over a **20 ms** ramp. Without a drummer, the pitched ensemble continues alone.
 
