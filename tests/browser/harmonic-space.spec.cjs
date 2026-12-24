@@ -112,33 +112,46 @@ test('restored ensemble retains organ air, filtered E1 fundamentals, headroom, a
   expect(errors).toEqual([]);
 });
 
-test('long-tail scores render extended room sound, sustained bells, overlap headroom, and reproducible WAVs', async ({ page }) => {
-  test.setTimeout(120000);
-  const bell = (time, shape, attack, duration, freq = 200, performer = 'a') => ({
-    time, performer, seed: 81, notes: [{ kind: 'bell', freq, duration, volume: 0.25,
-      tension: 0.12, instability: 0.12, production: { brightness: 0.5, panStart: 0, panEnd: 0 },
-      envelope: { shape, attack, decay: shape === 'swell-short' ? 0.2 : duration - attack,
-        ...(shape === 'original' ? {} : { curve: 'continuous' }) } }]
-  });
-  const score = { format: 'open-modular', version: 8, seed: 42, tone: 121, events: [
-    bell(2, 'swell-short', 5, 9), bell(35, 'swell-long', 5, 60),
-    { time: 74, performer: 'a', seed: 67, notes: [{ kind: 'bass', freq: 66, duration: 28,
-      volume: 0.22, tension: 0, instability: 0, production: { brightness: 0.2, panStart: 0, panEnd: 0 },
-      envelope: { shape: 'bass-swell', attack: 4, decay: 24 } }] }
-  ] };
-  // Repeated four-note major ninth voicings overlap their own long decays and bass.
-  for (const time of [80, 96]) for (let i = 0; i < 4; i++)
-    score.events.push(bell(time, 'original', 0.01, 45, 132 * 2 ** ([4, 7, 11, 14][i] / 12), 'w' + i));
+test('long-tail scores render extended room sound, sustained bells, overlap headroom, and reproducible WAVs', async ({ page }, testInfo) => {
+  test.setTimeout(180000);
+  const score = require('../fixtures/long-room-score.cjs')();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const render = async () => {
-    await page.goto('/modular.html?room=long-room-render');
-    await expect(page.locator('#modularPlay')).toBeEnabled();
-    await page.getByText('Keep a performance', { exact: true }).click();
-    await page.locator('#loadScore').setInputFiles({ name: 'long-room.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(score)) });
-    const download = page.waitForEvent('download');
-    await page.locator('#exportScore').click();
-    return fs.readFile(await (await download).path());
+  let exportNumber = 0;
+  const stages = [];
+  const record = stage => {
+    const entry = { export: exportNumber, stage, at: new Date().toISOString() };
+    stages.push(entry); console.log('Format 8 export', entry);
+  };
+  page.on('crash', () => record('page crashed'));
+  await page.exposeFunction('reportExportStage', record);
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      new MutationObserver(() => {
+        if (/WAV/.test(document.title)) window.reportExportStage(document.title).catch(() => {});
+      }).observe(document.querySelector('title'), { childList: true, subtree: true, characterData: true });
+    });
+  });
+  const render = async (reload = true) => {
+    exportNumber++;
+    record(reload ? 'loading fixture' : 'reusing page');
+    try {
+      if (reload) {
+        await page.goto('/modular.html?room=long-room-render');
+        await expect(page.locator('#modularPlay')).toBeEnabled();
+        await page.getByText('Keep a performance', { exact: true }).click();
+        await page.locator('#loadScore').setInputFiles({ name: 'long-room.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(score)) });
+      }
+      const [download] = await Promise.all([
+        page.waitForEvent('download'), page.locator('#exportScore').click()
+      ]);
+      const bytes = await fs.readFile(await download.path());
+      record('download read');
+      return bytes;
+    } catch (error) {
+      await testInfo.attach('export-stages', { body: JSON.stringify(stages, null, 2), contentType: 'application/json' });
+      throw error;
+    }
   };
   const wav = await render(), again = await render(), rate = wav.readUInt32LE(24);
   expect(again.length).toBe(wav.length);
@@ -166,6 +179,17 @@ test('long-tail scores render extended room sound, sustained bells, overlap head
   expect(peak).toBeLessThan(32767);
   expect(maxDifference).toBeLessThanOrEqual(2);
   expect(Math.sqrt(error / samples)).toBeLessThanOrEqual(Math.max(1, Math.sqrt(energy / samples) * 0.0001));
+  // Also repeat without navigation: exercise disposal within one document.
+  const samePage = await render(false);
+  expect(samePage.length).toBe(wav.length);
+  let repeatDifference = 0, repeatError = 0;
+  for (let i = 44; i < wav.length; i += 2) {
+    const difference = wav.readInt16LE(i) - samePage.readInt16LE(i);
+    repeatDifference = Math.max(repeatDifference, Math.abs(difference));
+    repeatError += difference ** 2;
+  }
+  expect(repeatDifference).toBeLessThanOrEqual(2);
+  expect(Math.sqrt(repeatError / samples)).toBeLessThanOrEqual(Math.max(1, Math.sqrt(energy / samples) * 0.0001));
   expect(errors).toEqual([]);
 });
 

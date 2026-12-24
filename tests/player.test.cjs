@@ -153,6 +153,7 @@ function harness(source = fs.readFileSync(path.join(__dirname, '../player.js'), 
     replayLink: (...args) => replayLink(...args), parseReplayInput: (...args) => parseReplayInput(...args),
     state: () => ({ audioContext, bus, isPlaying, isEndingNaturally, isRecording,
       nodes: activeNodes.size, snapshot: sessionSnapshot }),
+    offlineState: ctx => ({ nodes: offlineNodes.get(ctx)?.size, voices: offlineVoices.get(ctx)?.length }),
     setup: () => { ensureAudioContext(); buildMixBus(); },
     suspend: () => { audioContext.state = 'suspended'; },
     resumeWith: (fn) => { audioContext.resume = fn; }
@@ -1961,6 +1962,113 @@ test('each bell owns one chance-driven trajectory shared by its partials and bot
   assert.equal(bus.reverbNode.disconnected, false);
   h.api.stopAllManual(true);
   assert.ok(pans.every(p => p.disconnected)); assert.equal(h.timers.size, 0);
+});
+
+function exportCleanupScore(marked = false) {
+  if (!marked) return require('./fixtures/long-room-score.cjs')();
+  const { bass, drums } = require('./fixtures/drum-bus.cjs')();
+  return { format: 'open-modular', version: 77, drumMix: 1, seed: 42, tone: 121,
+    events: [{ time: .05, notes: [bass] }, ...drums].map(e => ({ ...e,
+      performer: e.notes[0] === bass ? 'p' : 'd', seed: 42,
+      spectralMotion: { seed: 42, clock: e.time, level: 0, target: 1 } })) };
+}
+
+function assertExportReleased(ctx) {
+  for (const node of ctx.nodes) {
+    assert.equal(node.disconnected, true, `${node.kind} must disconnect`);
+    if (node.kind === 'convolver') assert.equal(node.buffer, null, 'release the impulse');
+  }
+}
+
+for (const marked of [false, true]) {
+  const label = marked ? 'marked drum mix' : 'format 8';
+  test(`offline export cleanup releases ${label} after success and render rejection`, async () => {
+    const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
+    const score = exportCleanupScore(marked);
+    for (const succeeds of [true, false, true]) {
+      const pending = audio.export(score), ctx = h.contexts.at(-1);
+      const controls = voiceControls(ctx);
+      assert.ok(ctx.nodes.some(n => n.kind === 'oscillator' && !n.disconnected));
+      if (!marked) {
+        assert.equal(ctx.length, 7341107);
+        assert.equal(ctx.suspensions, undefined, 'legacy scheduling stays upfront');
+        assert.equal(ctx.nodes.length, 193);
+        assert.equal(ctx.nodes.some(n => n.kind === 'waveshaper'), false);
+      }
+      if (succeeds) {
+        ctx.resolve(audioBuffer([new Float32Array(20), new Float32Array(20)]));
+        await pending;
+        assert.deepEqual(voiceControls(ctx), controls, 'cleanup leaves scheduled controls intact');
+      } else {
+        ctx.reject(Error('injected render failure'));
+        await assert.rejects(pending, /injected render failure/);
+        for (const node of ctx.nodes.filter(n => n.startTime !== undefined))
+          assert.equal(node.stopTime, ctx.currentTime);
+      }
+      assertExportReleased(ctx);
+      assert.equal(h.api.offlineState(ctx).nodes, undefined);
+      assert.equal(h.api.offlineState(ctx).voices, undefined);
+    }
+    assert.equal(h.downloads.length, 2, 'a failed export can be retried');
+    assert.ok(h.workers.every(worker => worker.terminated));
+  });
+
+  test(`offline export cleanup handles partial ${label} allocation and retry`, async () => {
+    const failures = [['createConvolver', 1], ['createBuffer', 1],
+      ['createBiquadFilter', 1], ['createOscillator', 5], ['startRendering', 1]];
+    if (marked) failures.push(['createWaveShaper', 2]);
+    for (const [method, at] of failures) {
+      const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
+      const proto = h.sandbox.OfflineAudioContext.prototype, original = proto[method];
+      let calls = 0;
+      proto[method] = function(...args) {
+        if (++calls === at) throw Error(`injected ${method} failure`);
+        return original.apply(this, args);
+      };
+      await assert.rejects(audio.export(exportCleanupScore(marked)), /injected/);
+      assertExportReleased(h.contexts[0]);
+      for (const boundary of h.contexts[0].suspensions || []) boundary.reject(Error('late suspension failure'));
+      await new Promise(resolve => setImmediate(resolve));
+      proto[method] = original;
+      const pending = audio.export(exportCleanupScore(marked)), ctx = h.contexts[1];
+      ctx.resolve(audioBuffer([new Float32Array(20), new Float32Array(20)]));
+      await pending;
+      assertExportReleased(ctx);
+    }
+  });
+}
+
+test('offline export cleanup ignores late suspension callbacks after failure', async () => {
+  const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
+  const pending = audio.export(exportCleanupScore(true)), ctx = h.contexts[0];
+  assert.ok(ctx.suspensions.length > 1);
+  ctx.suspensions[0].reject(Error('injected suspension failure'));
+  await assert.rejects(pending, /injected suspension failure/);
+  assertExportReleased(ctx);
+  const count = ctx.nodes.length;
+  let resumed = false;
+  ctx.resume = () => { resumed = true; return Promise.resolve(); };
+  for (const boundary of ctx.suspensions.slice(1)) boundary.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ctx.nodes.length, count);
+  assert.equal(resumed, false);
+});
+
+test('offline export cleanup releases completed batch ownership before the final tail', async () => {
+  const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
+  const pending = audio.export(exportCleanupScore(true)), ctx = h.contexts[0];
+  const initial = h.api.offlineState(ctx).nodes;
+  for (const boundary of ctx.suspensions) {
+    ctx.currentTime = boundary.time;
+    boundary.resolve();
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.ok(h.api.offlineState(ctx).nodes < initial);
+  assert.equal(h.api.offlineState(ctx).voices, 0);
+  assert.equal(ctx.nodes.find(n => n.kind === 'convolver').disconnected, false, 'retain the room tail');
+  ctx.resolve(audioBuffer([new Float32Array(20), new Float32Array(20)]));
+  await pending;
+  assertExportReleased(ctx);
 });
 
 test('offline note panners follow note starts and release after render failure', async () => {

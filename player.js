@@ -353,6 +353,9 @@
   let startRequest = 0;
   const activeVoices = new Set();
   const offlineVoices = new WeakMap();
+  // Own allocations immediately, including voices whose construction throws
+  // before registerVoice. Finished batches remove their nodes from this set.
+  const offlineNodes = new WeakMap();
   // Allow the per-voice lowpass to settle before disconnecting its output.
   const VOICE_SETTLE_SECONDS = 0.1;
 
@@ -390,6 +393,7 @@
 
   function trackNode(ctx, n) {
     if (n && ctx === audioContext) activeNodes.add(n);
+    else if (n) offlineNodes.get(ctx)?.add(n);
     return n;
   }
 
@@ -2512,46 +2516,47 @@
     const sampleRate = sessionSnapshot.sampleRate;
     const exportDuration = sessionSnapshot.exportDuration;
     const offlineCtx = new OfflineAudioContext(2, Math.ceil(sampleRate * exportDuration), sampleRate);
-    const offlineMaster = offlineCtx.createGain();
-    offlineMaster.gain.value = MASTER_VOL;
-    const highpasses = [], ownHighpass = node => { highpasses.push(node); return node; };
-
-    const offlinePreDelay = offlineCtx.createDelay(0.1);
-    offlinePreDelay.delayTime.value = 0.015;
-    const offlineReverb = offlineCtx.createConvolver();
-    // The same deterministic room at the session's native sample rate.
-    const roomProfile = sessionSnapshot.roomProfile ?? "classic";
-    offlineReverb.buffer = createImpulseResponse(offlineCtx, 0, false, sessionSnapshot.roomSeconds ?? 10, roomProfile);
-    const offlineReverbLP = offlineCtx.createBiquadFilter();
-    offlineReverbLP.type = "lowpass";
-    offlineReverbLP.frequency.value = 4200;
-    offlineReverbLP.Q.value = 0.7;
-    const offlineSend = offlineCtx.createGain();
-    offlineSend.gain.value = 0;
-    const offlineReturn = offlineCtx.createGain();
-    offlineReturn.gain.value = REVERB_RETURN_LEVEL;
-
-    let renderedBuffer, offlineResonators, renderingFailure;
+    const nodes = new Set(), own = node => { nodes.add(node); return node; };
+    offlineNodes.set(offlineCtx, nodes);
+    // Legacy exports still schedule upfront; ownership does not change timing.
+    offlineVoices.set(offlineCtx, []);
+    let renderedBuffer, offlineResonators, renderingFailure, offlineReverb;
     try {
-      const masterInput = sessionSnapshot.highpass ? createHighpass(offlineCtx, 12, ownHighpass) : offlineMaster;
+      const offlineMaster = own(offlineCtx.createGain());
+      offlineMaster.gain.value = MASTER_VOL;
+      const offlinePreDelay = own(offlineCtx.createDelay(0.1));
+      offlinePreDelay.delayTime.value = 0.015;
+      offlineReverb = own(offlineCtx.createConvolver());
+      // The same deterministic room at the session's native sample rate.
+      const roomProfile = sessionSnapshot.roomProfile ?? "classic";
+      offlineReverb.buffer = createImpulseResponse(offlineCtx, 0, false, sessionSnapshot.roomSeconds ?? 10, roomProfile);
+      const offlineReverbLP = own(offlineCtx.createBiquadFilter());
+      offlineReverbLP.type = "lowpass";
+      offlineReverbLP.frequency.value = 4200;
+      offlineReverbLP.Q.value = 0.7;
+      const offlineSend = own(offlineCtx.createGain());
+      offlineSend.gain.value = 0;
+      const offlineReturn = own(offlineCtx.createGain());
+      offlineReturn.gain.value = REVERB_RETURN_LEVEL;
+
+      const masterInput = sessionSnapshot.highpass ? createHighpass(offlineCtx, 12, own) : offlineMaster;
       if (sessionSnapshot.highpass) masterInput.connect(offlineMaster);
       offlineMaster.connect(offlineCtx.destination);
       initializeNoteDrift(offlineCtx, sessionSnapshot.seed, sessionSnapshot.drumMix);
       if(sessionSnapshot.modular&&sessionSnapshot.version>=39&&sessionSnapshot.version<=40)initializeDubRoom(offlineCtx,offlineReverb.buffer,0,exportDuration);
       if(sessionSnapshot.modular&&[41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58].includes(sessionSnapshot.version))spatialStates.get(offlineCtx).referenceRoom={low:offlineReverbLP,until:0};
-      const sendOutput = highpassOutput(offlineCtx, offlineSend, sessionSnapshot.highpass ? 60 : 0, ownHighpass);
+      const sendOutput = highpassOutput(offlineCtx, offlineSend, sessionSnapshot.highpass ? 60 : 0, own);
       sendOutput.connect(offlinePreDelay);
       offlineResonators = createMovingResonators(offlineCtx, sendOutput, offlinePreDelay, exportDuration,
         roomProfile === "spectral" ? undefined : offlineMaster, 0, roomProfile);
       offlinePreDelay.connect(offlineReverb);
       offlineReverb.connect(offlineReverbLP);
-      highpassOutput(offlineCtx, offlineReverbLP, sessionSnapshot.highpass ? (sessionSnapshot.version >= 34 ? 180 : 40) : 0, ownHighpass).connect(offlineReturn);
+      highpassOutput(offlineCtx, offlineReverbLP, sessionSnapshot.highpass ? (sessionSnapshot.version >= 34 ? 180 : 40) : 0, own).connect(offlineReturn);
       offlineReturn.connect(masterInput);
       automateMix(offlineMaster, offlineSend, 0, sessionSnapshot.density);
       if (sessionSnapshot.modular && sessionSnapshot.version >= 25 && typeof offlineCtx.suspend === "function" && typeof offlineCtx.resume === "function") {
         // Keep a bounded amount of future sound in the graph, retaining one
         // continuous room and modulation clock throughout a long render.
-        offlineVoices.set(offlineCtx, []);
         let rejectRendering;
         renderingFailure = new Promise((resolve, reject) => { rejectRendering = reject; });
         let cursor = 0;
@@ -2565,23 +2570,33 @@
         for (let boundary = batchSeconds; boundary < exportDuration; boundary += batchSeconds) {
           offlineCtx.suspend(boundary).then(() => {
             const voices = offlineVoices.get(offlineCtx);
+            if (!voices) return; // A failed render may already have been disposed.
             for (const voice of voices) if (voice.releaseAt < offlineCtx.currentTime)
-              for (const node of voice.nodes) node.disconnect();
+              for (const node of voice.nodes) { node.disconnect(); nodes.delete(node); }
             offlineVoices.set(offlineCtx, voices.filter(v => v.releaseAt >= offlineCtx.currentTime));
             scheduleUntil(boundary + lookaheadSeconds);
             exportStatus(`Rendering WAV · ${Math.floor(100 * boundary / exportDuration)}%`);
             return offlineCtx.resume();
-          }).catch(rejectRendering);
+          }).catch(error => {
+            if (offlineVoices.has(offlineCtx)) rejectRendering(error);
+          });
         }
       } else for (const group of sessionSnapshot.groups) renderGroup(offlineCtx, masterInput, offlineSend, group, 0);
       exportStatus("Rendering WAV");
       const rendering = offlineCtx.startRendering();
       renderedBuffer = await (renderingFailure ? Promise.race([rendering, renderingFailure]) : rendering);
     } finally {
-      offlineResonators?.dispose();
-      disposeNoteDrift(offlineCtx);
       offlineVoices.delete(offlineCtx);
-      for (const node of highpasses) node.disconnect();
+      offlineNodes.delete(offlineCtx);
+      try { offlineResonators?.dispose(); } catch {}
+      try { disposeNoteDrift(offlineCtx); } catch {}
+      for (const node of nodes) {
+        if (!renderedBuffer) { try { node.stop?.(offlineCtx.currentTime); } catch {} }
+        try { node.disconnect(); } catch {}
+      }
+      nodes.clear();
+      // Release the long impulse before encoding or beginning another export.
+      if (offlineReverb) { try { offlineReverb.buffer = null; } catch {} }
     }
     if (disposed) return;
     exportStatus("Encoding WAV");

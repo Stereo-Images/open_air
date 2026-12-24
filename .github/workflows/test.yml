@@ -57,6 +57,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Install browsers
+        id: browsers
         run: npx playwright install --with-deps --only-shell ${{ matrix.browsers }}
       - name: Provide a virtual audio output for Linux browsers
         if: runner.os == 'Linux'
@@ -73,11 +74,42 @@ jobs:
         run: npm run test:browser -- tests/browser/modular.spec.cjs tests/browser/harmonic-space.spec.cjs ${{ matrix.projects }}
       - name: Run modular WebKit checks in fresh browsers
         if: matrix.browsers == 'webkit'
+        shell: bash
+        env:
+          DEBUG: pw:browser
         run: |
+          mkdir -p test-logs
           for pattern in "restored ensemble" "long-tail scores" "a fifth player" "five-second swells"; do
-            npm run test:browser -- tests/browser/harmonic-space.spec.cjs --project=webkit --grep "$pattern"
+            npm run test:browser -- tests/browser/harmonic-space.spec.cjs --project=webkit --grep "$pattern" --output="test-results/webkit-${pattern// /-}" 2>&1 | tee "test-logs/webkit-${pattern// /-}.log"
           done
-          npm run test:browser -- tests/browser/modular.spec.cjs --project=webkit
+          npm run test:browser -- tests/browser/modular.spec.cjs --project=webkit --grep-invert "native drum bus keeps" --output=test-results/webkit-modular 2>&1 | tee test-logs/webkit-modular.log
+      - name: Run WebKit drum processing independently
+        if: ${{ !cancelled() && matrix.browsers == 'webkit' && steps.browsers.outcome == 'success' }}
+        shell: bash
+        env:
+          DEBUG: pw:browser
+        run: |
+          mkdir -p test-logs
+          npm run test:browser -- tests/browser/modular.spec.cjs --project=webkit --grep "native drum bus keeps" --output=test-results/webkit-drum-bus 2>&1 | tee test-logs/webkit-drum-bus.log
       - name: Run solo browser checks
-        run: npm run test:browser -- tests/browser/player.spec.cjs ${{ matrix.projects }}
+        run: npm run test:browser -- tests/browser/player.spec.cjs ${{ matrix.projects }} --output=test-results/solo
+      - name: Collect WebKit crash reports
+        if: ${{ always() && matrix.browsers == 'webkit' }}
+        shell: bash
+        run: |
+          mkdir -p test-logs/crashes
+          shopt -s nullglob
+          for report in "$HOME"/Library/Logs/DiagnosticReports/*WebKit* "$HOME"/Library/Logs/DiagnosticReports/*MiniBrowser*; do
+            if [ -f "$report" ]; then cp "$report" test-logs/crashes/; fi
+          done
+      - name: Retain WebKit diagnostics
+        if: ${{ always() && matrix.browsers == 'webkit' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: webkit-diagnostics-${{ github.run_attempt }}
+          path: |
+            test-logs/
+            test-results/
+          retention-days: 7
+          if-no-files-found: warn
 
