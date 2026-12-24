@@ -510,7 +510,10 @@
   function initializeNoteDrift(ctx, seed, drumMix) {
     const state = { random: mulberry32((seed ^ 0x57E2E0) >>> 0), nodes: [] };
     spatialStates.set(ctx, state);
-    if (drumMix === 1) state.drums = createDrumMix(ctx, state);
+    if (drumMix === 1 || drumMix === 2) {
+      state.drums = createDrumMix(ctx, state);
+      state.drums.snareRoom = drumMix === 2;
+    }
   }
 
   // One trajectory per note, shared by its FM partials and both output paths.
@@ -1518,7 +1521,7 @@
     input.connect(high);
     const pre=own(ctx.createDelay(.12)), send=own(ctx.createGain());
     pre.delayTime.value=.035;
-    send.gain.value=1.32;
+    send.gain.value=note.recorded ? 1.08 : 1.32;
     high.connect(pre);pre.connect(send);send.connect(wetSend);
     for (const [delay,side,amount] of [[.055,.79,.16],[.087,-.72,.12]]) {
       const wall=own(ctx.createDelay(.12)), pan=own(ctx.createStereoPanner()), level=own(ctx.createGain());
@@ -1660,8 +1663,10 @@
     const nodes=[], own=node=>{nodes.push(trackNode(ctx,node));return node;};
     try {
       const source=own(ctx.createBufferSource()), dry=own(ctx.createGain());
-      source.buffer=sungAhBuffer(ctx,note);
-      dry.gain.value=note.layered && !note.legato ? .93 : note.legato ? 1 : 1.12;
+      source.buffer = note.recorded
+        ? window.OpenAirVoice(ctx, note, mulberry32(note.airSeed ^ 0x41485231))
+        : sungAhBuffer(ctx, note);
+      dry.gain.value = note.recorded ? 1.34 : note.legato ? 1 : note.layered ? .93 : 1.12;
       source.connect(dry);dry.connect(destination);
       const tail=cathedralSend(own,ctx,source,destination,wetSend,note);
       source.start(time);
@@ -1957,6 +1962,74 @@
     const kit = { input, level, kick };
     polishedKits.set(destination,kit);return kit;
   }
+  // A short, bright room for the snare wires. Share one stereo impulse
+  // per context. No signal from the hats or kick feeds this return.
+  function wireRoom(ctx, drums) {
+    if (drums.impulse) return drums.impulse;
+    const sr = ctx.sampleRate;
+    const ir = ctx.createBuffer(2, Math.ceil(sr*.33), sr);
+    for (let ch=0; ch<2; ch++) {
+      const samples = ir.getChannelData(ch);
+      const random = mulberry32(482410+ch);
+      const start = Math.ceil((.019+ch*.0015)*sr);
+      let power = 0;
+      for (let i=start; i<samples.length; i++) {
+        const t = (i-start)/sr;
+        const edge = Math.min(1,t/.012,(samples.length-1-i)/(.030*sr));
+        samples[i] = (random()*2-1)*edge*Math.exp(-t/.068);
+        power += samples[i]**2;
+      }
+      const gain = 1/Math.sqrt(power);
+      for (let i=start; i<samples.length; i++) samples[i] *= gain;
+    }
+    drums.impulse = ir;
+    return ir;
+  }
+
+  function snareAccent(ctx, own, note, time, peak, wires, pan, destination) {
+    const ghost = note.duration < .12 || note.snarePickup;
+    const end = time+note.duration, start = time+.003;
+    // Let the original stick attack through before the extra body and snap.
+    const accent = own(ctx.createGain()), skin = own(ctx.createOscillator());
+    const tone = own(ctx.createGain()), snap = own(ctx.createBiquadFilter());
+    skin.frequency.setValueAtTime(296,start);
+    skin.frequency.exponentialRampToValueAtTime(182,start+.022);
+    tone.gain.value = .72;
+    snap.type = 'bandpass';
+    snap.frequency.value = ghost ? 3100 : 3800;
+    snap.Q.value = .85;
+    skin.connect(tone); tone.connect(accent);
+    wires.connect(snap); snap.connect(accent);
+    // Hold the impact energy steady across different stroke lengths.
+    const strength = peak*(ghost ? 1.65 : 2.6*Math.sqrt(.14/note.duration));
+    accent.connect(pan);
+    skin.start(start); skin.stop(end);
+
+    const bright = own(ctx.createBiquadFilter()), room = own(ctx.createConvolver());
+    const send = own(ctx.createGain()), tail = own(ctx.createGain());
+    bright.type = 'highpass'; bright.frequency.value = 3010; bright.Q.value = -3;
+    room.normalize = false;
+    room.buffer = wireRoom(ctx, spatialStates.get(ctx).drums);
+    snap.connect(bright); bright.connect(send); send.connect(room);
+    for (const node of [accent, send]) {
+      node.gain.setValueAtTime(0, time);
+      node.gain.setValueAtTime(0, start);
+      node.gain.linearRampToValueAtTime(strength,start+.002);
+      node.gain.exponentialRampToValueAtTime(strength*.008,end-.002);
+      node.gain.linearRampToValueAtTime(0,end);
+    }
+    const fade = time + (ghost ? .172 : note.duration+room.buffer.duration);
+    const wet = 10**(-17/20)*(ghost ? .68 : 1);
+    tail.gain.setValueAtTime(wet,time);
+    tail.gain.setValueAtTime(wet,fade-(ghost ? .104 : .04));
+    tail.gain.linearRampToValueAtTime(0,fade);
+    room.connect(tail); tail.connect(destination);
+    // Both paths run through the drummer's existing bus, fader and stop.
+    kitGains.get(ctx).push({gain:accent.gain,time,end,peak:strength,zeroOnStop:true},
+      {gain:tail.gain,time,end:fade,peak:wet,constant:true,zeroOnStop:true});
+    return fade;
+  }
+
   function scheduleKit(ctx, destination, note, time) {
     if(note.kind==='kit-level'){
       const {level, kick} = polishedKit(ctx,destination,note.foregroundKit);
@@ -1971,7 +2044,7 @@
       for(const old of kitGains.get(ctx)||[])if(old.end>time){
         if(typeof old.gain.cancelAndHoldAtTime==='function')old.gain.cancelAndHoldAtTime(time);
         else{old.gain.cancelScheduledValues(time);old.gain.setValueAtTime(Math.max(.0001,old.constant?old.peak:kitEnvelopeAt(old,time)),time);}
-        old.gain.linearRampToValueAtTime(note.kitDub?0:.0001,time+.005);
+        old.gain.linearRampToValueAtTime(note.kitDub || old.zeroOnStop ? 0 : .0001,time+.005);
       }
       kitGains.delete(ctx);openHats.delete(ctx);return;
     }
@@ -2055,6 +2128,9 @@
       for(let i=0;i<data.length;i++)data[i]=(rng()*2-1)*.8;
       const high=own(ctx.createBiquadFilter());high.type='highpass';high.frequency.value=900;high.Q.value=.5;
       noise.buffer=buffer;noise.connect(high);high.connect(filter);noise.start(time);noise.stop(end);
+      if (spatialStates.get(ctx)?.drums?.snareRoom) {
+        releaseAt = Math.max(releaseAt, snareAccent(ctx,own,note,time,peak,high,pan,destination));
+      }
       for(const [frequency,level] of [[180,.45],[330,.2]]){
         const body=own(ctx.createOscillator()),gain=own(ctx.createGain());body.type='sine';
         body.frequency.setValueAtTime(frequency*1.1,time);body.frequency.exponentialRampToValueAtTime(frequency,time+.025);
@@ -2725,12 +2801,13 @@
       const organBloom = version >= 53 && version < 59 ? event.organBloom ?? 0 : 0;
       const fixedRoom = version >= 59;
       const layered = version===77 || version===78;
-      const sungAh = version===75 || version===76 || layered;
+      const recorded = version===79 || version===80;
+      const sungAh = version===75 || version===76 || layered || recorded;
       const dotted = version===73 || version===74 || sungAh;
       const spectralSawVoice = version===71 || dotted;
       const cathedral = version===70 || spectralSawVoice;
       const singing = version===67 || version===68 || version===69 || cathedral;
-      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70,71,73,74,75,76,77,78].includes(version);
+      const reference = [41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,67,68,69,70,71,73,74,75,76,77,78,79,80].includes(version);
       if(reference)version=version>=42?37:36;
       const random = mulberry32(event.seed);
       const spatial = mulberry32((event.seed ^ 0x57E2E0) >>> 0);
@@ -2743,7 +2820,7 @@
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
       return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
         if (note.kind==='arpeggio') {
-          if (sungAh) return {...note,time,sungAh,layered,airSeed:event.seed,dotted};
+          if (sungAh) return {...note,time,sungAh,layered,recorded,airSeed:event.seed,dotted};
           if (spectralSawVoice) return {...note,time,cathedral:true,airSeed:event.seed,dotted};
           if (!note.organ) return cathedral ? {...note,time,cathedral:true} : {...note,time};
           // Share the existing organ registration and effects. Only shorten
@@ -2863,7 +2940,7 @@
         groups, continuation: null, sampleRate: 44100,
         minimumExportDuration: lastEnd + 2,
         exportDuration: lastEnd + roomSeconds + 0.465,
-        filename: `open-five-${seedHex(score.seed)}-${Date.now()}.wav` };
+        filename: `open-air-${seedHex(score.seed)}-${Date.now()}.wav` };
     }
     async function start(seed, version = window.OpenModular.VERSION, drumMix) {
       if (disposed) throw Error("Reload this window to play.");

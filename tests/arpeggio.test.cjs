@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const core = require('../modular-core');
 
 function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2,start=0}={}) {
-  const Planner = ['cathedral-ah','layered-ah'].includes(arrangement) ?
+  const Planner = ['cathedral-ah','layered-ah','recorded-ah'].includes(arrangement) ?
     (length==='short'?core.ArrivalStudyEnsemble:core.ConnectedStudyEnsemble) :
     arrangement==='arrival' ? core.ArrivalStudyEnsemble :
     arrangement==='connected' ? core.ConnectedStudyEnsemble :
@@ -411,6 +411,37 @@ test('only the homecoming gets half-time kicks and a beat-three snare before two
   }
 });
 
+test('Short uses the Long open-hat groove only under the final six half-time bars',()=>{
+  for (const seed of [0,4,42]) {
+    const {score,recipe,e}=run('short','recorded-ah',{seed});
+    assert.equal(recipe.openFinalHats,true);
+    const prior={...recipe};
+    delete prior.openFinalHats;
+    const old=offline(prior);
+    const beat=60/e.kitBpm, home=score.events.filter(ev=>ev.notes[0].kind==='bell').at(-1).time;
+    const finalHat=ev=>ev.notes[0].kind==='hat' && ev.time>=home-1e-6;
+    const rest=s=>s.events.filter(ev=>!finalHat(ev)).map(({id,...ev})=>ev);
+    assert.deepEqual(rest(score),rest(old));
+    assert.equal(old.events.filter(ev=>finalHat(ev) && ev.notes[0].open).length,2);
+    assert.deepEqual(offline(recipe),score);
+    const hats=score.events.filter(finalHat);
+    const at=step=>hats.find(h=>Math.abs(h.time-home-step*beat)<1e-6);
+    assert.equal(hats.filter(h=>h.notes[0].open).length,23);
+    for (let i=0;i<24;i++) {
+      assert.equal(at(i).notes[0].open,false);
+      if(i<23) {
+        const offbeat=at(i+.5).notes[0];
+        assert.equal(offbeat.open,true);
+        assert.ok(offbeat.duration>.5*beat && offbeat.velocity<=.4);
+      }
+    }
+    assert.ok(hats.some(e=>e.notes[0].velocity<.23));
+    assert.ok(hats.every(e=>e.hatResidue));
+    assert.equal(hats.at(-1),at(23));
+    assert.ok(hats.at(-1).notes[0].windowGain<.5);
+  }
+});
+
 test('dotted scores require a valid tempo for each echo',()=>{
   const {score,arps}=run('short','dotted');
   const event=arps[0];
@@ -434,6 +465,21 @@ for (const length of ['short','long']) {
 }
 
 for (const length of ['short','long']) {
+  test(length+' recorded ah keeps every saw note, chord and drum event in live and full scores',()=>{
+    for (const options of [{}, {seed:0,players:2,drums:false,tone:110}, {seed:4,tone:200}]) {
+      const saw=run(length,length==='short'?'arrival':'connected',options);
+      const {score,arps,recipe}=run(length,'recorded-ah',options);
+      assert.equal(recipe.arrangement,'recorded-ah');
+      assert.equal(score.version,length==='short'?79:80);
+      assert.deepEqual(score,{...saw.score,version:score.version});
+      assert.deepEqual(offline({...recipe,drumMix:2}),{...score,drumMix:2});
+      const sustained=arps.find(e=>e.notes[0].legato);
+      assert.ok(sustained);
+      sustained.notes[0].answerHz=242;
+      assert.throws(()=>core.validateScore(score),/supported Open Air score/);
+    }
+  });
+
   test(length+' layered ah holds the score, delaying a chord tone only on selected long vowels',()=>{
     for (const options of [{},{seed:0,players:2,drums:false,tone:110},{seed:4,tone:200}]) {
       const plain=run(length,'cathedral-ah',options);

@@ -194,9 +194,74 @@ function modularAudioHarness() {
   const h = harness();
   h.sandbox.document.body.dataset = { modular: 'true' };
   h.sandbox.OpenModular = { ...require('../modular-core.js'), clock: () => 0 };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../recorded-ah.js'), 'utf8'), h.sandbox);
   h.api.initializeModularAudio();
   return h;
 }
+
+test('Open Air uses the same recorded vowel, onsets and stereo signal on live and saved pitches', async () => {
+  const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
+  const ctx = () => h.contexts[0];
+  const render = async (version, legato, duration, freq) => {
+    await audio.start(42, version, 2);
+    const note = {kind:'arpeggio',freq,volume:.018,pan:-.1,bpm:121,cutoff:1500,legato,duration};
+    const before = ctx().nodes.length;
+    assert.ok(audio.schedule({at:1, seed:81, performer:'arpeggio', notes:[note]}));
+    const nodes = ctx().nodes.slice(before);
+    const source = nodes.find(n=>n.kind==='bufferSource');
+    assert.ok(source);
+    assert.equal(source.buffer.sampleRate,24000);
+    assert.equal(source.buffer.length,Math.ceil(duration*24000));
+    for (const t of [45/121,90/121])
+      assert.ok(nodes.some(n=>n.kind==='delay' && n.delayTime.value===t));
+    const channels = [0,1].map(i=>source.buffer.getChannelData(i).slice());
+    for (const x of channels) {
+      assert.equal(x[0],0);
+      assert.equal(x.at(-1),0);
+      assert.ok(x.every(Number.isFinite));
+      const energy = (a,b) => x.subarray(a*24,b*24).reduce((s,v)=>s+v*v,0)/((b-a)*24);
+      assert.ok(energy(28,58)>1e-7);
+      assert.ok(energy(0,4)<.025*energy(28,58));
+    }
+    audio.stop();
+    h.advance(.2);
+    return channels;
+  };
+  for (const [held,secs,hz] of [[false,.2,181.295],[true,.8,242]]) {
+    const short=await render(79,held,secs,hz), long=await render(80,held,secs,hz);
+    assert.deepEqual(long,short);
+  }
+  await render(80,true,5.5,570);
+});
+
+test('only the new snare excites the short bright room, with a quieter tail on pickups', async () => {
+  const h = modularAudioHarness(), audio=h.sandbox.OpenModularAudio;
+  const event = {at:1,seed:42,performer:'d',notes:[{kind:'snare',duration:.14,velocity:.25,
+    bpm:121,open:false,choke:.012,pan:-.12,cutoff:4500}]};
+  for (const mix of [1,2]) {
+    await audio.start(42,79,mix);
+    const ctx=h.contexts[0], before=ctx.nodes.length;
+    assert.ok(audio.schedule(event));
+    assert.ok(audio.schedule({...event,at:1.3,snarePickup:true}));
+    const rooms=ctx.nodes.slice(before).filter(n=>n.kind==='convolver');
+    assert.equal(rooms.length,mix===2?2:0);
+    if (mix===2) {
+      assert.equal(rooms[0].buffer,rooms[1].buffer);
+      for (const ch of [0,1]) {
+        const ir=rooms[0].buffer.getChannelData(ch);
+        assert.ok(ir.findIndex(v=>v!==0)>=.019*ctx.sampleRate);
+        assert.ok(Math.abs(ir.reduce((a,v)=>a+v*v,0)-1)<1e-5);
+      }
+      const sends=rooms.map(n=>n.connections[0]);
+      assert.equal(sends[0].connections[0],sends[1].connections[0]);
+      assert.ok(sends[0].connections[0].connections.some(n=>n.kind==='waveshaper'));
+      assert.ok(sends[0].gain.events[0][1]>sends[1].gain.events[0][1]);
+      assert.ok(audio.schedule({...event,at:1.35,notes:[{kind:'kit-stop',duration:.005}]}));
+      assert.ok(sends.every(node => node.gain.events.at(-1)[1]===0));
+    }
+    audio.stop(); h.advance(.2);
+  }
+});
 
 test('drum bus links the stereo kit, keys both bass paths from the kick and follows live mute', async () => {
   const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
@@ -889,7 +954,7 @@ test('modular score replay and WAV share all planned voice parameters and finish
   assert.equal(audio.state().playing, false);
   offline.resolve(audioBuffer([new Float32Array(20), new Float32Array(20)]));
   await exporting;
-  assert.match(h.downloads[0], /^open-five-0000002a-\d+\.wav$/);
+  assert.match(h.downloads[0], /^open-air-0000002a-\d+\.wav$/);
   assert.equal(h.api.state().nodes, 0);
 });
 

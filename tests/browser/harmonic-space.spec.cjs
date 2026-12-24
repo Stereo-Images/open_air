@@ -112,7 +112,7 @@ test('restored ensemble retains organ air, filtered E1 fundamentals, headroom, a
   expect(errors).toEqual([]);
 });
 
-test('long-tail scores render extended room sound, sustained bells, overlap headroom, and reproducible WAVs', async ({ page }) => {
+test('long-tail scores render extended room sound, sustained bells, overlap headroom, and reproducible WAVs', async ({ browser, baseURL }) => {
   test.setTimeout(120000);
   const bell = (time, shape, attack, duration, freq = 200, performer = 'a') => ({
     time, performer, seed: 81, notes: [{ kind: 'bell', freq, duration, volume: 0.25,
@@ -130,15 +130,22 @@ test('long-tail scores render extended room sound, sustained bells, overlap head
   for (const time of [80, 96]) for (let i = 0; i < 4; i++)
     score.events.push(bell(time, 'original', 0.01, 45, 132 * 2 ** ([4, 7, 11, 14][i] / 12), 'w' + i));
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  // Release the first offline context and its 166-second buffers before
+  // allocating another one. WebKit can exhaust the page's audio memory.
   const render = async () => {
-    await page.goto('/modular.html?room=long-room-render');
-    await expect(page.locator('#modularPlay')).toBeEnabled();
-    await page.getByText('Keep a performance', { exact: true }).click();
-    await page.locator('#loadScore').setInputFiles({ name: 'long-room.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(score)) });
-    const download = page.waitForEvent('download');
-    await page.locator('#exportScore').click();
-    return fs.readFile(await (await download).path());
+    const page = await browser.newPage({ baseURL });
+    page.on('pageerror', error => errors.push(error.message));
+    try {
+      await page.goto('/modular.html?room=long-room-render');
+      await expect(page.locator('#modularPlay')).toBeEnabled();
+      await page.getByText('Keep a performance', { exact: true }).click();
+      await page.locator('#loadScore').setInputFiles({ name: 'long-room.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(score)) });
+      const download = page.waitForEvent('download');
+      await page.locator('#exportScore').click();
+      return await fs.readFile(await (await download).path());
+    } finally {
+      await page.close();
+    }
   };
   const wav = await render(), again = await render(), rate = wav.readUInt32LE(24);
   expect(again.length).toBe(wav.length);

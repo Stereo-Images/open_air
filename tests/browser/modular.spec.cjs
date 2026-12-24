@@ -35,7 +35,7 @@ test.beforeEach(async ({ context }) => {
 test.afterEach(async ({ context }, info) => {
   if (info.status === info.expectedStatus) return;
   for (const page of context.pages()) {
-    console.log('Open Five diagnostic', await page.evaluate(() => ({
+    console.log('Open Air diagnostic', await page.evaluate(() => ({
       url: location.href, ensemble: document.getElementById('ensembleStatus')?.textContent,
       status: document.getElementById('windowStatus')?.textContent,
       clock: window.OpenModular?.clock(), contexts: window.modularProbe?.contexts.map(c => ({ state: c.state, time: c.currentTime })),
@@ -50,15 +50,15 @@ async function open(page, room) {
 }
 async function scoreControls(page) { await page.locator('.modular-scores').evaluate(e => e.open = true); }
 
-test('the solo Open player keeps its identity and links to Open Five', async ({page}) => {
+test('the solo Open player keeps its identity and links to Open Air', async ({page}) => {
   await page.goto('/player.html');
   await expect(page).toHaveTitle('Open — Player');
   await expect(page.locator('#playerTitle')).toHaveText('Open');
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /open-solo-preview\.png$/);
-  await page.getByRole('link', {name: 'Open Five', exact: true}).click();
-  await expect(page).toHaveTitle('Open Five — Player');
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /social-preview\.png\?v=five$/);
-  await expect(page.locator('#arrangement')).toHaveValue('layered-ah');
+  await page.getByRole('link', {name: 'Open Air', exact: true}).click();
+  await expect(page).toHaveTitle('Open Air — Player');
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /social-preview\.png\?v=air$/);
+  await expect(page.locator('#arrangement')).toHaveValue('recorded-ah');
   expect(await page.evaluate(() => modularProbe.contexts.length)).toBe(0);
 });
 
@@ -109,7 +109,7 @@ test('live mix follows individual players across windows and keeps the automatic
   await drummer.goto('/modular.html?room=' + room + '&role=drummer');
   const button = (p, name) => p.getByRole('button', {name, exact: true});
   const pressed = (p, name, on = true) => expect(button(p, name)).toHaveAttribute('aria-pressed', String(on));
-  await expect(drummer).toHaveTitle('Open Five — Drummer');
+  await expect(drummer).toHaveTitle('Open Air — Drummer');
   await expect(drummer.locator('.modular-subtitle')).toHaveText('Drummer');
   await expect(drummer.locator('.mix-name')).toHaveText(['Player 1','Player 2','Bass','Drums · Here']);
   await drummer.locator('#drummerLevel').fill('35');
@@ -163,12 +163,12 @@ test('live mix follows individual players across windows and keeps the automatic
   expect(await page.evaluate(() => modularProbe.errors)).toEqual([]);
 });
 
-test('repeated Open Five clicks launch distinct silent players in one room and keep the launcher available', async ({ page }) => {
+test('repeated Open Air clicks launch distinct silent players in one room and keep the launcher available', async ({ page }) => {
   await page.goto('/?room=launcher-ensemble');
-  await expect(page).toHaveTitle('Open Five');
-  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content','Open Five');
+  await expect(page).toHaveTitle('Open Air');
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content','Open Air');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content',/ambient techno with microhouse flourishes/);
-  const launch = page.getByRole('button', { name: 'Open Five', exact: true });
+  const launch = page.getByRole('button', { name: 'Open Air', exact: true });
   const players = [];
   for (let i = 0; i < 2; i++) {
     const opened = page.waitForEvent('popup');
@@ -176,16 +176,16 @@ test('repeated Open Five clicks launch distinct silent players in one room and k
     const player = await opened;
     players.push(player);
     await expect(player).toHaveURL('/modular.html?room=launcher-ensemble');
-    await expect(player).toHaveTitle('Open Five — Player');
-    await expect(player.getByRole('heading', {level: 1})).toHaveText('Open Five');
-    await expect(player.locator('#arrangement')).toHaveValue('layered-ah');
+    await expect(player).toHaveTitle('Open Air — Player');
+    await expect(player.getByRole('heading', {level: 1})).toHaveText('Open Air');
+    await expect(player.locator('#arrangement')).toHaveValue('recorded-ah');
     await expect(player.locator('#modularPlay')).toBeEnabled();
     await expect(player.locator('#modularTone')).toHaveAttribute('min', '110');
     await expect(player.locator('#modularTone')).toHaveAttribute('max', '200');
     await expect(player.locator('#modularTone')).toHaveAttribute('step', '1');
     expect(await player.evaluate(() => modularProbe.contexts.length)).toBe(0);
     expect(await player.evaluate(() => window.opener)).toBe(null);
-    await expect(player.getByRole('link', { name: 'Open Five home' })).toHaveAttribute('href', /index\.html\?room=launcher-ensemble$/);
+    await expect(player.getByRole('link', { name: 'Open Air home' })).toHaveAttribute('href', /index\.html\?room=launcher-ensemble$/);
   }
   expect(players[0]).not.toBe(players[1]);
   await expect(page).toHaveURL('/?room=launcher-ensemble');
@@ -196,10 +196,10 @@ test('repeated Open Five clicks launch distinct silent players in one room and k
   for (const player of players) await expect(player.locator('#ensembleStatus')).toHaveText('2 players · 155 Hz');
 });
 
-test('a blocked Open Five pop-up keeps the launcher and offers a working player link', async ({ page }) => {
+test('a blocked Open Air pop-up keeps the launcher and offers a working player link', async ({ page }) => {
   await page.addInitScript(() => { window.open = () => null; });
   await page.goto('/?room=blocked-launch');
-  await page.getByRole('button', { name: 'Open Five', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Air', exact: true }).click();
   await expect(page).toHaveURL('/?room=blocked-launch');
   await expect(page.locator('#popupHelp')).toBeVisible();
   const fallback = page.getByRole('link', { name: 'Open a player in a new tab' });
@@ -211,11 +211,11 @@ test('a blocked Open Five pop-up keeps the launcher and offers a working player 
   expect(await player.evaluate(() => modularProbe.contexts.length)).toBe(0);
 });
 
-test('the Open Five launcher fits a narrow screen and supports keyboard launching', async ({ page }) => {
+test('the Open Air launcher fits a narrow screen and supports keyboard launching', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
   await page.keyboard.press('Tab');
-  const launch = page.getByRole('button', { name: 'Open Five', exact: true });
+  const launch = page.getByRole('button', { name: 'Open Air', exact: true });
   await expect(launch).toBeFocused();
   await expect(launch).toHaveCSS('outline-style', 'solid');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -301,12 +301,12 @@ test('saved scores contain every voice, replay independently, and export real no
   const downloaded = page.waitForEvent('download');
   await page.locator('#saveScore').click();
   const file = await downloaded;
-  expect(file.suggestedFilename()).toMatch(/^open-five-.*\.json$/);
+  expect(file.suggestedFilename()).toMatch(/^open-air-.*\.json$/);
   const score = validateScore(JSON.parse(await fs.readFile(await file.path(), 'utf8')));
   expect(new Set(score.events.filter(e=>e.performer!=='arpeggio').map(e=>e.performer)).size).toBe(2);
   expect(score.events.some(e=>e.performer==='arpeggio')).toBe(true);
-  expect(score.version).toBe(77);
-  expect(score.drumMix).toBe(1);
+  expect(score.version).toBe(79);
+  expect(score.drumMix).toBe(2);
   await page.locator('#modularStop').click();
   await page.locator('#loadScore').setInputFiles({ name: 'ensemble.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(score)) });
   await expect(page.locator('#loadedScoreStatus')).toContainText('3 tracks');
@@ -316,7 +316,7 @@ test('saved scores contain every voice, replay independently, and export real no
   const wavDownload = page.waitForEvent('download');
   await page.locator('#exportScore').click();
   const wavFile = await wavDownload;
-  expect(wavFile.suggestedFilename()).toMatch(/^open-five-.*\.wav$/);
+  expect(wavFile.suggestedFilename()).toMatch(/^open-air-.*\.wav$/);
   const wav = await fs.readFile(await wavFile.path());
   expect(wav.toString('ascii', 0, 4)).toBe('RIFF');
   expect(wav.toString('ascii', 8, 12)).toBe('WAVE');
@@ -359,8 +359,8 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const scoreFile = await downloading;
   const scoreBytes = await fs.readFile(await scoreFile.path());
   const score = validateScore(JSON.parse(scoreBytes.toString('utf8')));
-  expect(score.version).toBe(77);
-  expect(score.drumMix).toBe(1);
+  expect(score.version).toBe(79);
+  expect(score.drumMix).toBe(2);
   const voice=score.events.filter(e=>e.performer==='arpeggio');
   expect(voice.length).toBeGreaterThan(12);
   expect(voice.every(e=>Number.isInteger(e.notes[0].bpm))).toBe(true);
@@ -463,11 +463,11 @@ test('unsupported browsers fail clearly; malformed scores stay silent; narrow la
     select.offsetWidth === select.parentElement.offsetWidth)).toBe(true);
   await scoreControls(page);
   await page.locator('#loadScore').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"version":99}') });
-  await expect(page.locator('#loadedScoreStatus')).toContainText('Could not load score. Choose a supported Open Five score.');
+  await expect(page.locator('#loadedScoreStatus')).toContainText('Could not load score. Choose a supported Open Air score.');
   await expect(page.locator('#replayScore')).toBeDisabled();
   expect(await page.evaluate(() => modularProbe.contexts.length)).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-  await expect(page.getByRole('link', { name: 'Open Five home' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open Air home' })).toBeVisible();
 });
 
 test('saved production renders left/right placement and contrasting bright/dark attacks in native WAV audio', async ({ page }) => {
@@ -498,7 +498,7 @@ test('saved production renders left/right placement and contrasting bright/dark 
     return { left, right, highFrequencyProxy: difference / mono };
   }
   const bright = attack(0), dark = attack(20);
-  console.log('Open Five production PCM', { bright, dark });
+  console.log('Open Air production PCM', { bright, dark });
   expect(bright.left).toBeGreaterThan(bright.right * 1.5);
   expect(dark.right).toBeGreaterThan(dark.left * 1.5);
   // Normalized sample-to-sample energy measures high-frequency emphasis, not loudness.
@@ -1029,15 +1029,15 @@ test('the starting player chooses the arrangement and a vocal score loads in the
   const peer=await context.newPage();
   await open(page,'vocal-comparison');
   await open(peer,'vocal-comparison');
-  await expect(page.locator('#arrangement')).toHaveValue('layered-ah');
-  for (const option of ['cathedral','cathedral-ah','layered-ah','melody','original','arpeggio','organ-arp','choir']) {
+  await expect(page.locator('#arrangement')).toHaveValue('recorded-ah');
+  for (const option of ['cathedral','cathedral-ah','layered-ah','recorded-ah','melody','original','arpeggio','organ-arp','choir']) {
     await page.locator('#arrangement').selectOption(option);
     await page.locator('#modularPlay').click();
     await expect(peer.locator('#arrangement')).toBeDisabled();
     await expect(peer.locator('#arrangement')).toHaveValue(option);
-    const row = ['cathedral-ah','layered-ah'].includes(option) ? 'Voice' : 'Arpeggio';
+    const row = ['cathedral-ah','layered-ah','recorded-ah'].includes(option) ? 'Voice' : 'Arpeggio';
     const solo=peer.getByRole('button',{name:'Solo '+row,exact:true});
-    if (['arpeggio','organ-arp','cathedral','cathedral-ah','layered-ah'].includes(option)) {
+    if (['arpeggio','organ-arp','cathedral','cathedral-ah','layered-ah','recorded-ah'].includes(option)) {
       await solo.click();
       await expect(page.getByRole('button',{name:'Solo '+row,exact:true})).toHaveAttribute('aria-pressed','true');
       await page.getByRole('button',{name:'Mute '+row,exact:true}).click();
@@ -1063,7 +1063,7 @@ test('the starting player chooses the arrangement and a vocal score loads in the
   await peer.locator('#modularStop').click();
 });
 
-for(const version of [75,77]) test('the ah arpeggio has a smooth attack on short and sustained notes in format '+version,async({page})=>{
+for(const version of [75,77,79,80]) test('the ah arpeggio has a smooth attack on short and sustained notes in format '+version,async({page})=>{
   await open(page,'ah-probe');
   await scoreControls(page);
   const note={kind:'arpeggio',freq:242,volume:.018,pan:0,bpm:121,cutoff:1500};
@@ -1093,4 +1093,30 @@ for(const version of [75,77]) test('the ah arpeggio has a smooth attack on short
     e.source instanceof OscillatorNode && e.source.type==='sawtooth'))).toBe(false);
   expect(await page.evaluate(()=>modularProbe.errors)).toEqual([]);
   await page.locator('#modularStop').click();
+});
+
+test('Open Air snare has a firmer body, a short return and a silent drummer mute', async ({page}) => {
+  await open(page, 'wire-return');
+  const snare={kind:'snare',duration:.14,bpm:121,velocity:.36,open:false,choke:.012,pan:-.12,cutoff:4500};
+  async function render(drumMix) {
+    const events=[snare,{kind:'kit-level',duration:.02,level:0},snare].map((note,i)=>({
+      time:[.25,.8,1][i],performer:'d',seed:42,notes:[note],
+      spectralMotion:{seed:42,clock:i,level:0,target:1}
+    }));
+    const score=validateScore({format:'open-modular',version:79,seed:42,tone:121,drumMix,events});
+    const download=page.waitForEvent('download');
+    await page.evaluate(s=>OpenModularAudio.export(s),score);
+    const wav=await fs.readFile(await (await download).path());
+    return (a,b)=>{
+      let sum=0;
+      for(let i=Math.round(a*88200);i<Math.round(b*88200);i++)
+        sum+=wav.readInt16LE(44+2*i)**2;
+      return Math.sqrt(sum/((b-a)*88200));
+    };
+  }
+  const old=await render(1), current=await render(2);
+  expect(current(.254,.31)).toBeGreaterThan(old(.254,.31)*1.15);
+  expect(current(.393,.425)).toBeGreaterThan(old(.393,.425));
+  expect(current(.393,.425)).toBeLessThan(current(.254,.31)*.2);
+  expect(current(1,1.45)).toBeLessThan(1);
 });
