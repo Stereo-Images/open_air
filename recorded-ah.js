@@ -81,6 +81,12 @@
     ] },
   ];
 
+  let customRegisters = null;
+  root.OpenAirVoiceSource = Object.freeze({
+    set(bank) { customRegisters = bank; },
+    reset() { customRegisters = null; }
+  });
+
   function smooth(x) {
     x = Math.max(0, Math.min(1, x));
     return x*x*(3-2*x);
@@ -90,15 +96,32 @@
     return samples[i] + (samples[(i+1) & 63] - samples[i]) * (phase-i);
   }
 
-  // Select the closest vowel on a log pitch scale. Advancing the read
-  // position by the written frequency keeps tuning independent of register.
-  root.OpenAirVoice = function recordedAh(ctx, note, random) {
+  function cyclesAt(bank, freq) {
+    // Preserve the original, authored register choices and frame counts.
+    if (bank === registers) {
+      const distance = r => Math.abs(Math.log2(r.hz / freq));
+      return bank.reduce((a, b) => distance(a) < distance(b) ? a : b).cycles;
+    }
+    // Blend the two surrounding vowels in log pitch, never two sounding
+    // pitches. Outside the recorded range keep the nearest timbre.
+    const upper = bank.findIndex(entry => entry.hz >= freq);
+    if (upper < 0) return bank.at(-1).cycles;
+    const hi = bank[upper];
+    if (upper === 0 || hi.hz === freq) return hi.cycles;
+    const lo = bank[upper - 1];
+    const amount = Math.log2(freq / lo.hz) / Math.log2(hi.hz / lo.hz);
+    return lo.cycles.map((row, k) =>
+      row.map((x, i) => x + amount * (hi.cycles[k][i] - x)));
+  }
+
+  // Advancing by the written frequency keeps tuning independent of register.
+  // A preview supplies its own bank without changing live playback or exports.
+  root.OpenAirVoice = function recordedAh(ctx, note, random, bank = customRegisters || registers) {
     const sr = 24000, gate = Math.ceil(note.duration*sr);
     const n = Math.ceil((note.duration + (note.introRelease ?? 0))*sr);
     const buffer = ctx.createBuffer(2, n, sr);
     const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
-    const distance = r => Math.abs(Math.log2(r.hz/note.freq));
-    const {cycles} = registers.reduce((a,b) => distance(a) < distance(b) ? a : b);
+    const cycles = cyclesAt(bank, note.freq);
     const held = note.legato;
     const release = Math.min(note.duration*.38, held ? .21 : .07);
     // Let a written half note sustain the vowel for twice as long.

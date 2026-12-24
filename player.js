@@ -1725,13 +1725,13 @@
     return buffer;
   }
 
-  function scheduleSungAh(ctx, destination, wetSend, note, time) {
+  function scheduleSungAh(ctx, destination, wetSend, note, time, previewBank) {
     if (!note.volume) return;
     const nodes=[], own=node=>{nodes.push(trackNode(ctx,node));return node;};
     try {
       const source=own(ctx.createBufferSource()), dry=own(ctx.createGain());
       source.buffer = note.recorded
-        ? window.OpenAirVoice(ctx, note, mulberry32(note.airSeed ^ 0x41485231))
+        ? window.OpenAirVoice(ctx, note, mulberry32(note.airSeed ^ 0x41485231), previewBank)
         : sungAhBuffer(ctx, note);
       dry.gain.value = note.recorded ? 1.34 : note.legato ? 1 : note.layered ? .93 : 1.12;
       // Fade the pitched release before the split so dry voice, room
@@ -3205,6 +3205,28 @@
         timerInterval = setInterval(scheduler, SCHEDULER_INTERVAL_MS);
         scheduler();
         return true;
+      },
+      async previewVoice(input, bank) {
+        // Use the take's own timing, note seeds, releases and dotted echoes.
+        // Leave the room send disconnected, as for a solo Voice stem.
+        const notes = scorePerformance(input).groups.flatMap(group => group.notes)
+          .filter(note => note.recorded && note.kind === 'arpeggio' && note.volume > 0);
+        if (!notes.length) throw Error("Choose a take with a recorded Voice part.");
+        const start = notes[0].time;
+        const phrase = notes.slice(0, 3).filter(note => note.time - start <= 3.25);
+        const seconds = Math.max(...phrase.map(n => n.time - start + soundingDuration(n) + 90 / n.bpm));
+        const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 44100), 44100);
+        const unusedRoom = ctx.createGain();
+        for (const note of phrase)
+          scheduleSungAh(ctx, ctx.destination, unusedRoom, note, note.time - start, bank);
+        const audio = await ctx.startRendering();
+        // Audition at a comfortable level. The ensemble still uses the score's gains.
+        const channels = [audio.getChannelData(0), audio.getChannelData(1)];
+        let peak = 0;
+        for (const data of channels) for (const sample of data) peak = Math.max(peak, Math.abs(sample));
+        if (!(peak > 0)) throw Error("Could not render the Voice preview.");
+        for (const data of channels) for (let i = 0; i < data.length; i++) data[i] *= .4 / peak;
+        return stereo24(audio);
       },
       async printPart(input, part, progress) {
         if (isExporting) throw Error("A WAV is already rendering in this window.");

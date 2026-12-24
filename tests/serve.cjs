@@ -5,7 +5,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const files = new Map([
   ['/index.html', 'text/html'], ['/player.html', 'text/html'],
-  ['/recorded-ah.js', 'text/javascript'],
+  ['/recorded-ah.js', 'text/javascript'], ['/voice-upload.js', 'text/javascript'],
   ['/launcher.js', 'text/javascript'], ['/quintet.css', 'text/css'],
   ['/quintet.js', 'text/javascript'], ['/quintet-ui.js', 'text/javascript'],
   ['/favicon.svg', 'image/svg+xml'],

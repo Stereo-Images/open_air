@@ -13,6 +13,223 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
   const settings = document.querySelectorAll('[data-character], [data-duration]');
   let take, playing = false, starting = false, played = false, busy = false, generation = 0;
   let lastUrl, lastCopy;
+  const defaultVoice = 'Default voice · Aaron Koppel';
+  let voiceCandidate, voiceUrl, previewTake;
+  let samples = [], selected = [], applied = [];
+  let customVoice = false, voiceBusy = false, voiceRevision = 0;
+  let voiceMessage = defaultVoice;
+  let personalDownload = false;
+
+  function voicePanels() {
+    return [controls.get('voice'), windows.get('voice')]
+      .filter(panel => panel?.voice && !panel.window?.closed).map(panel => panel.voice);
+  }
+
+  function voiceLocked() {
+    return !take || playing || starting || busy || voiceBusy;
+  }
+
+  function pausePreviews(except) {
+    for (const { preview } of voicePanels()) if (preview !== except) preview.pause();
+  }
+
+  function clearPreview() {
+    for (const { preview } of voicePanels()) {
+      if (!preview.hasAttribute('src')) continue;
+      preview.pause();
+      preview.removeAttribute('src');
+      preview.load();
+    }
+    if (voiceUrl) URL.revokeObjectURL(voiceUrl);
+    voiceUrl = voiceCandidate = previewTake = null;
+  }
+
+  function refreshVoice() {
+    const locked = voiceLocked();
+    if (locked) pausePreviews();
+    for (const v of voicePanels()) {
+      showSamples(v, locked);
+      v.upload.disabled = locked;
+      v.upload.textContent = samples.length ? 'Add recordings' : 'Upload voice';
+      v.use.disabled = locked || !voiceCandidate;
+      v.reset.disabled = playing || starting || busy || (!voiceBusy && !samples.length);
+      v.status.textContent = voiceMessage + (playing || starting ? ' Stop playback to change the voice.' : '');
+      if (voiceUrl && v.preview.getAttribute('src') !== voiceUrl) v.preview.src = voiceUrl;
+      v.caption.textContent = voiceUrl ? 'Preview · ' + previewTake + ' · ' + selected.length + (selected.length === 1 ? ' recording' : ' recordings') : '';
+      v.caption.hidden = v.preview.hidden = !voiceUrl || locked;
+      if (v.notice) v.notice.hidden = !customVoice;
+    }
+    $('voiceNotice').hidden = !customVoice;
+  }
+
+  function restoreVoice() {
+    ++voiceRevision;
+    voiceBusy = customVoice = false;
+    samples = selected = applied = [];
+    window.OpenAirVoiceSource.reset();
+    clearPreview();
+    if (personalDownload) clearDownload();
+    voiceMessage = 'Default voice restored · Aaron Koppel';
+  }
+
+  function showSamples(v, locked) {
+    // Keep the actual controls and keyboard focus between transport updates.
+    if (v.entries !== samples) {
+      v.entries = samples;
+      v.list.replaceChildren();
+      const doc = v.list.ownerDocument;
+      v.rows = samples.map(entry => {
+        const row = doc.createElement('div');
+        const label = doc.createElement('label'), name = doc.createElement('span');
+        const check = doc.createElement('input'), single = doc.createElement('button');
+        check.type = 'checkbox';
+        name.textContent = entry.name + ' · ' + Math.round(entry.hz) + ' Hz';
+        label.append(check, name);
+        single.type = 'button';
+        single.textContent = 'Only';
+        single.setAttribute('aria-label', 'Select only ' + entry.name);
+        single.onclick = () => prepareVoice([], [entry]);
+        check.onchange = () => {
+          const next = selected.filter(s => !OpenAirVoiceUpload.nearby(s, entry));
+          if (check.checked) next.push(entry);
+          if (next.length) prepareVoice([], next);
+          else check.checked = true;
+        };
+        row.append(label, single);
+        v.list.append(row);
+        return { entry, single, check };
+      });
+    }
+    for (const { entry, check, single } of v.rows) {
+      check.checked = selected.includes(entry);
+      check.disabled = locked || (check.checked && selected.length === 1);
+      single.disabled = locked || (check.checked && selected.length === 1);
+    }
+    v.blend.disabled = locked;
+    v.blend.hidden = v.help.hidden = v.list.hidden = samples.length < 2;
+    v.update.hidden = !samples.length || previewTake === $('which').textContent;
+    v.update.disabled = locked;
+  }
+
+  async function prepareVoice(files, picks) {
+    if (voiceLocked() || (!files.length && !picks)) return;
+    const revision = ++voiceRevision;
+    voiceBusy = true;
+    const additions = [], skipped = [];
+    try {
+      // Decode sequentially. Only small cycle banks survive between files.
+      for (const file of files) {
+        voiceMessage = 'Preparing recording ' + (additions.length + skipped.length + 1) + ' of ' + files.length + '…';
+        refresh();
+        try {
+          const entry = await OpenAirVoiceUpload.read(file);
+          additions.push({ ...entry, name: file.name });
+        } catch (error) {
+          skipped.push(file.name + ' · ' + error.message);
+        }
+        if (revision !== voiceRevision) return;
+      }
+      if (files.length && !additions.length) throw Error(skipped.join(' '));
+      const next = additions.length ? [...samples, ...additions].sort((a, b) => a.hz - b.hz) : samples;
+      const choice = picks || OpenAirVoiceUpload.recommend(next);
+      const bank = OpenAirVoiceUpload.bankFor(choice);
+      voiceMessage = 'Rendering the Voice part…';
+      refresh();
+      const blob = await engine.previewVoice(take.score, bank);
+      if (revision !== voiceRevision) return;
+      const url = URL.createObjectURL(blob);
+      clearPreview();
+      samples = next;
+      selected = choice;
+      voiceUrl = url;
+      previewTake = $('which').textContent;
+      const active = selected.length === applied.length && selected.every(s => applied.includes(s));
+      voiceCandidate = active ? null : bank;
+      voiceMessage = active ? 'My voice is active.' : 'Listen below, then choose Use my voice.' +
+        (customVoice ? ' The previous custom voice is still active.' : ' Aaron’s voice is still active.');
+      if (skipped.length) voiceMessage += ' Skipped ' + skipped.join(' ');
+    } catch (error) {
+      if (revision !== voiceRevision) return;
+      voiceMessage = 'Could not prepare voice. ' + error.message +
+        (customVoice ? ' The previous custom voice remains active.' : ' The default voice remains active.');
+    } finally {
+      if (revision === voiceRevision) {
+        voiceBusy = false;
+        refresh();
+      }
+    }
+  }
+
+  function wireVoice(doc, container, panel) {
+    const region = doc.createElement('div');
+    region.className = 'voice-controls';
+    const make = (tag, text, className) => {
+      const element = doc.createElement(tag);
+      if (text) element.textContent = text;
+      if (className) element.className = className;
+      region.append(element);
+      return element;
+    };
+    make('strong', 'My voice');
+    make('p', 'Choose one or more 3–5 second “ah” recordings. Try low, middle and high notes in your comfortable range. Files stay in this tab.', 'small');
+    const actions = make('div', '', 'voice-actions');
+    const button = label => {
+      const b = doc.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      actions.append(b);
+      return b;
+    };
+    const upload = button('Upload voice'), use = button('Use my voice'), reset = button('Restore default');
+    const blend = button('Auto-select'), update = button('Preview this take');
+    const help = make('p', 'Check two or more pitches to blend them. Choose Only to try one recording. Auto-select suggests one steady recording per pitch.', 'small');
+    const list = make('div', '', 'voice-samples');
+    use.className = 'apply-voice';
+    const input = make('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.accept = 'audio/*,.m4a,.wav,.mp3,.aac,.flac,.ogg';
+    input.hidden = true;
+    input.setAttribute('aria-label', 'Voice recording file');
+    const status = make('p', '', 'small');
+    status.setAttribute('role', 'status');
+    const caption = make('p', '', 'small');
+    const preview = make('audio');
+    preview.controls = true;
+    preview.preload = 'metadata';
+    preview.setAttribute('aria-label', 'Processed Voice preview');
+    preview.addEventListener('play', () => {
+      if (voiceLocked()) preview.pause();
+      else pausePreviews(preview);
+    });
+    const notice = panel.window && make('p', $('voiceNotice').textContent, 'small');
+    panel.voice = { upload, use, reset, preview, status, caption, notice, list, help, blend, update };
+    blend.onclick = () => prepareVoice([], OpenAirVoiceUpload.recommend(samples));
+    update.onclick = () => prepareVoice([], selected);
+    container.append(region);
+    upload.onclick = () => input.click();
+    input.onchange = () => {
+      const files = Array.from(input.files);
+      input.value = '';
+      prepareVoice(files);
+    };
+    use.onclick = () => {
+      if (!voiceCandidate || voiceLocked()) return;
+      pausePreviews();
+      if (personalDownload) clearDownload();
+      window.OpenAirVoiceSource.set(voiceCandidate);
+      customVoice = true;
+      applied = selected;
+      voiceCandidate = null;
+      voiceMessage = 'My voice is active. Press Play or Replay to hear it with the ensemble.';
+      refresh();
+    };
+    reset.onclick = () => {
+      if (playing || starting || busy) return;
+      restoreVoice();
+      refresh();
+    };
+  }
 
   function isOpen(role) {
     return role === 'bell' || (windows.has(role) && !windows.get(role).window.closed);
@@ -47,15 +264,16 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
           panel[mode].setAttribute('aria-pressed', String(row.mode === mode));
         panel.now.textContent = only.checked && !isOpen(role) ? 'Closed' :
           !row.audible ? 'Muted' : row.mode === 'solo' ? 'Solo' : playing ? 'Playing' : 'Ready';
-        panel.stem.disabled = busy || !take;
+        panel.stem.disabled = busy || voiceBusy || !take;
       }
     }
-    for (const id of ['room', 'mix', 'save']) $(id).disabled = busy || !take;
-    $('load').disabled = busy || starting;
-    play.disabled = starting || !take;
+    for (const id of ['room', 'mix', 'save']) $(id).disabled = busy || voiceBusy || !take;
+    $('load').disabled = busy || starting || voiceBusy;
+    play.disabled = starting || voiceBusy || !take || (busy && !playing);
     play.textContent = playing ? 'Stop' : played ? 'Replay' : 'Play';
-    again.disabled = busy || starting || !take;
-    for (const button of settings) button.disabled = busy || starting;
+    again.disabled = busy || starting || voiceBusy || !take;
+    for (const button of settings) button.disabled = busy || starting || voiceBusy;
+    refreshVoice();
   }
 
   function toggle(role, mode) {
@@ -81,7 +299,8 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
 
   function openPart(role) {
     if (isOpen(role)) { windows.get(role)?.window.focus(); return; }
-    const w = window.open('', '_blank', 'popup,width=415,height=445,resizable=yes,scrollbars=yes');
+    const height = role === 'voice' ? 800 : 445;
+    const w = window.open('', '_blank', 'popup,width=415,height=' + height + ',resizable=yes,scrollbars=yes');
     if (!w) {
       feedback.textContent = 'Window blocked. You can still control all five players here.';
       return;
@@ -104,6 +323,7 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
       window: w, body: doc.body, take: doc.getElementById('take'), now: doc.getElementById('now'), progress
     }));
     buttons.parentNode.append(progress);
+    if (role === 'voice') wireVoice(doc, buttons.parentNode, windows.get(role));
     progress.textContent = 'This player shares the clock and room with the Bell window.';
     w.addEventListener('pagehide', () => {
       if (windows.get(role)?.window === w) {
@@ -133,6 +353,7 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
     controls.set(role, panel);
     $('parts').append(row);
   }
+  wireVoice(document, $('family'), controls.get('voice'));
 
   function stop() {
     ++generation;
@@ -174,7 +395,7 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
       if (!ok) throw Error('Playback was interrupted. Press Play to try again.');
       playing = played = true;
       starting = false;
-      feedback.textContent = 'Playing. Another take starts a new performance.';
+      feedback.textContent = 'Playing. Another take starts a new performance.' + (customVoice ? ' My voice is active.' : '');
       refresh();
     } catch (error) {
       if (serial !== generation) return;
@@ -184,22 +405,30 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
     }
   }
 
-  function offer(blob, name) {
+  function clearDownload() {
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    if (lastCopy?.isConnected) lastCopy.replaceWith('Export complete.');
+    lastCopy = lastUrl = null;
+    personalDownload = false;
+    output.textContent = '44.1 kHz · 24-bit PCM · Original levels';
+  }
+
+  function offer(blob, name, personal = false) {
+    clearDownload();
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = name;
     link.textContent = 'Save ' + name;
     output.replaceChildren(link);
     link.click();
-    if (lastUrl) URL.revokeObjectURL(lastUrl);
-    if (lastCopy?.isConnected) lastCopy.replaceWith('Export complete.');
-    lastCopy = null;
+    personalDownload = personal;
     lastUrl = link.href;
     return link;
   }
 
   async function downloadPart(role) {
-    if (busy || !take) return;
+    if (busy || voiceBusy || !take) return;
+    const revision = voiceRevision;
     const score = take.score, name = 'Open-Air-' + score.seed + '-' + title(role) + '.wav';
     const message = text => {
       output.textContent = text;
@@ -211,7 +440,8 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
     message('Preparing ' + name + '…');
     try {
       const blob = await engine.printPart(score, role, percent => message(title(role) + ' · ' + percent + '%'));
-      const link = offer(blob, name);
+      if (revision !== voiceRevision) return;
+      const link = offer(blob, name, customVoice && ['voice', 'room', 'mix'].includes(role));
       const panel = windows.get(role);
       if (panel) {
         lastCopy = link.cloneNode(true);
@@ -246,7 +476,7 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
   $('load').onclick = () => $('scoreFile').click();
   $('scoreFile').onchange = async event => {
     const file = event.target.files[0];
-    if (!file || busy) return;
+    if (!file || busy || voiceBusy) return;
     busy = true;
     refresh();
     try {
@@ -260,7 +490,10 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
     stop();
     for (const panel of windows.values()) if (!panel.window.closed) panel.window.close();
     windows.clear();
-    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    clearDownload();
+    restoreVoice();
+    voiceMessage = defaultVoice;
+    feedback.textContent = 'Press Play or Replay to hear this take.';
     refresh();
   });
   setInterval(() => {

@@ -100,6 +100,118 @@ test('the quintet starts once, shares instrument controls and saves the playing 
   expect(await page.evaluate(() => modularProbe.errors)).toEqual([]);
 });
 
+async function localVowel(name = 'vowel.wav', period = 80) {
+  // Repeat one existing vocal cycle to make a short, mono PCM test file.
+  const source = await fs.readFile(require.resolve('../../recorded-ah.js'), 'utf8');
+  const cycle = JSON.parse(source.match(/cycles:\s*\[\s*(\[[^\]]+\])/)[1]);
+  const rate = 16000, frames = 2 * rate, buffer = Buffer.alloc(44 + 2 * frames);
+  buffer.write('RIFF');
+  buffer.writeUInt32LE(buffer.length - 8, 4);
+  buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(rate, 24);
+  buffer.writeUInt32LE(rate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(frames * 2, 40);
+  for (let i = 0; i < frames; i++) buffer.writeInt16LE(cycle[Math.floor((i % period) * 64 / period)], 44 + 2*i);
+  return { name, mimeType: 'audio/wav', buffer };
+}
+
+test('Voice previews a local recording without committing it or changing the take', async ({ page, context }) => {
+  await page.goto('/?take=42');
+  const link = await page.locator('#takeLink').getAttribute('href');
+  const use = page.getByRole('button', { name: 'Use my voice' });
+  const reset = page.getByRole('button', { name: 'Restore default' });
+  const input = page.locator('.voice-controls input[type=file]');
+  const status = page.locator('.voice-controls [role=status]');
+  await expect(input).toHaveCount(1);
+  await expect(use).toBeDisabled();
+  await expect(reset).toBeDisabled();
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Open Voice window' }).click();
+  const voice = await popup;
+  await voice.waitForLoadState();
+  const traffic = [];
+  context.on('request', request => {
+    if (/^https?:/.test(request.url()) && request.resourceType() !== 'stylesheet') traffic.push(request.url());
+  });
+  const chooser = voice.waitForEvent('filechooser');
+  await voice.getByRole('button', { name: 'Upload voice' }).click();
+  await (await chooser).setFiles(await localVowel());
+  await expect(use).toBeEnabled();
+  await expect(page.locator('#voiceNotice')).toBeHidden();
+  const preview = voice.locator('audio');
+  await expect(preview).toBeVisible();
+  const url = await preview.getAttribute('src');
+  expect(url).toMatch(/^blob:/);
+  expect(await page.locator('audio').getAttribute('src')).toBe(url);
+  // The stereo phrase includes the opening's sustained releases.
+  await expect.poll(() => preview.evaluate(audio => audio.duration)).toBeGreaterThan(3);
+  await voice.getByRole('button', { name: 'Use my voice' }).click();
+  await expect(use).toBeDisabled();
+  await expect(page.locator('#voiceNotice')).toBeVisible();
+  await expect(page.locator('#which')).toHaveText('Bright · Short · 42');
+  await expect(page.locator('#takeLink')).toHaveAttribute('href', link);
+  expect(traffic).toEqual([]);
+  const pending = page.waitForEvent('download');
+  await page.locator('#save').click();
+  const saved = JSON.parse(await fs.readFile(await (await pending).path(), 'utf8'));
+  expect(saved).toEqual(await page.evaluate(() => OpenAir.fromLink('?take=42').score));
+  await page.locator('#listen').click();
+  await expect(page.locator('#listen')).toHaveText('Stop');
+  await expect(reset).toBeDisabled();
+  await expect(preview).toBeHidden();
+  await expect(voice.getByRole('button', { name: 'Add recordings' })).toBeDisabled();
+  await page.locator('#listen').click();
+  await expect(reset).toBeEnabled();
+  await input.setInputFiles({ name: 'invalid.wav', mimeType: 'audio/wav', buffer: Buffer.from('invalid') });
+  await expect(status).toContainText('previous custom voice remains active');
+  await expect(page.locator('#voiceNotice')).toBeVisible();
+  await expect(preview).toHaveAttribute('src', url);
+  await voice.getByRole('button', { name: 'Restore default' }).click();
+  await expect(page.locator('#voiceNotice')).toBeHidden();
+  await expect(status).toContainText('Default voice restored');
+  await expect(preview).not.toHaveAttribute('src');
+  await expect(reset).toBeDisabled();
+  await voice.close();
+});
+
+test('the Long Voice preview survives closing its controls and clears on reload', async ({ page }) => {
+  await page.goto('/?take=42&duration=long');
+  const input = page.locator('.voice-controls input[type=file]');
+  await input.setInputFiles([
+    await localVowel('first.wav'), await localVowel('second.wav'), await localVowel('high.wav', 64),
+    { name: 'broken.wav', mimeType: 'audio/wav', buffer: Buffer.from('bad') }
+  ]);
+  const use = page.getByRole('button', { name: 'Use my voice' });
+  await expect(use).toBeEnabled();
+  await expect(page.locator('.voice-controls [role=status]')).toContainText('broken.wav');
+  await expect(page.locator('.voice-samples input')).toHaveCount(3);
+  await expect(page.locator('.voice-samples input:checked')).toHaveCount(2);
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Open Voice window' }).click();
+  const voice = await popup;
+  await expect(voice.locator('audio')).toBeVisible();
+  await voice.getByRole('button', { name: 'Select only second.wav' }).click();
+  await expect(page.locator('.voice-samples input:checked')).toHaveCount(1);
+  await expect(page.getByRole('checkbox', { name: /second\.wav/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Auto-select' }).click();
+  await expect(voice.locator('.voice-samples input:checked')).toHaveCount(2);
+  await voice.close();
+  await use.click();
+  await expect(page.locator('#voiceNotice')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#which')).toHaveText('Bright · Long · 42');
+  await expect(page.locator('#voiceNotice')).toBeHidden();
+  await expect(page.locator('.voice-controls audio')).not.toHaveAttribute('src');
+  await expect(use).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Restore default' })).toBeDisabled();
+});
+
 test('the quintet works with pop-ups blocked and no SharedWorker on a narrow screen', async ({ page }) => {
   await page.addInitScript(() => { window.open = () => null; delete window.SharedWorker; });
   await page.setViewportSize({ width: 320, height: 700 });

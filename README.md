@@ -44,6 +44,18 @@ Use **Download stem** on a row or in its window. Each WAV is stereo **44.1 kHz, 
 
 For a remix, import the five stems and **Shared room WAV** at the same start time, at unity gain with the stereo balance centered. The room is the shared wet return. Leave it out to use your own reverb. Keep **Full mix WAV** muted except when comparing. Separate Web Audio renders can differ slightly in rounding and processing.
 
+### My voice (optional)
+
+The built-in Voice uses Aaron Koppel’s seven recorded registers. Press **Play** to hear it. To try your own, open **Voice** or scroll below the five players.
+
+1. **Upload voice** accepts one or more audio files your browser can decode, up to 15 MB and 15 seconds each. Hold a comfortable “ah” for 3–5 seconds in a quiet room. One recording covers the whole range. For more color, try a low, middle and high note. Use **Add recordings** for another batch.
+2. **Auto-select** suggests steady takes at different pitches. When pitches are less than a semitone apart, selecting one replaces the other. Choose **Only** to audition one recording, or check several to blend them. The preview plays up to three of this take’s first Voice notes with the written releases, early reflections and dotted echoes. It leaves out the shared room and adjusts the preview level for listening.
+3. Choose **Use my voice**, then **Play** or **Replay**. **Another take** and all six Character and Duration combinations keep that voice. **Preview this take** updates the audition after a change. Stop playback before editing. **Restore default** clears all imported recordings and restores Aaron’s voice.
+
+The browser finds a stable pitched stretch, extracts eleven phase-aligned cycles and matches the instrument’s note levels. With multiple pitches it interpolates the vowel timbre between neighboring recordings on a log-frequency scale. Notes outside the range use the closest recording. The written pitches, harmony, timing, other players and random draws stay the same. Automatic selection estimates pitch stability and periodicity. Listen for background sounds and choose the take you prefer.
+
+The file picker reads locally without microphone access or server upload. The cycle data stays in this tab until you reset, reload or leave. A failed import keeps the active voice. Saved scores and links reproduce the arrangement with the built-in voice in a fresh tab. Select your recordings again to use them there. **Voice**, **Shared room** and **Full mix** WAVs include the active voice. Treat those downloads as personal audio.
+
 ### Reproducing Bright · Short 42
 
 [Open the performance](https://stereo-images.github.io/open_modular/?take=42) and press **Play**. The compact link uses the audition roster (81, 217, 353, 489 and drummer 91 at full level). The standard Short planner draws Luminous for seed 42. Its default ninth–seventh opening has seven vocal entries before the first kick at 18.068 seconds. There are 589 events, including the kit controls. No audio file, custom notes or special arrangement are loaded.

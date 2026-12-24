@@ -21,7 +21,7 @@
   <meta name="twitter:image" content="https://stereo-images.github.io/open_modular/social-preview.png?v=air" />
   <meta name="twitter:image:alt" content="Open Air by Aaron Koppel. Ambient techno with microhouse flourishes." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" id="skin" href="quintet.css?v=air-103" />
+  <link rel="stylesheet" id="skin" href="quintet.css?v=air-105" />
 </head>
 <body data-modular="true">
   <main id="quintet">
@@ -66,6 +66,7 @@
         <input id="scoreFile" type="file" accept=".json,application/json" hidden />
         <a id="takeLink" target="_blank" rel="noopener" hidden>Link to this take</a>
       </div>
+      <p id="voiceNotice" hidden>Your voice is audible in Voice, shared room and full mix WAVs. Scores and take links keep only the music instructions.</p>
       <div id="output" role="status">44.1 kHz · 24-bit PCM · Original levels</div>
     </details>
     <footer><span>Open Air · Player 1 · Bell</span><a href="modular.html?room=open">Studio</a></footer>
@@ -93,9 +94,10 @@
   </template>
   <script src="launcher.js?v=air-103"></script>
   <script src="modular-core.js?v=air-104"></script>
-  <script src="recorded-ah.js?v=air-102"></script>
-  <script src="player.js?v=air-104"></script>
+  <script src="recorded-ah.js?v=air-105"></script>
+  <script src="player.js?v=air-105"></script>
   <script src="quintet.js?v=air-104"></script>
-  <script src="quintet-ui.js?v=air-103"></script>
+  <script src="voice-upload.js?v=air-105"></script>
+  <script src="quintet-ui.js?v=air-105"></script>
 </body>
 </html>
