@@ -390,6 +390,40 @@ test('Short opens with space for the bell and keeps the original verses, bridge 
   }
 });
 
+test('Short sings seven notes and holds a common tone for the last bar before the drums',()=>{
+  for(const options of [{seed:42},{seed:4,tone:200},{seed:0,tone:110},
+      {seed:23,players:1,drums:false},{seed:99,start:1797963467.6328,step:.4}]) {
+    const {e,score,recipe,arps}=run('short','recorded-ah',options);
+    assert.equal(recipe.sevenNoteIntro,true);
+    const verse=score.events.filter(ev=>ev.notes[0].kind==='bell')[1].time;
+    const kick=score.events.find(ev=>ev.notes[0].kind==='kick');
+    if(options.drums!==false)assert.ok(Math.abs(kick.time-verse)<1e-5);
+    const intro=arps.filter(ev=>ev.time<verse-1e-5);
+    assert.equal(intro.length,7);
+    const last=intro.at(-1), n=last.notes[0];
+    assert.ok(n.legato && n.introHold && !n.answerHz);
+    assert.ok(Math.abs(n.duration-240/e.kitBpm)<1e-6);
+    assert.ok(Math.abs(last.time+n.duration-verse)<1e-5);
+    const pitch=(Math.round(12*Math.log2(n.freq/e.tone))+120)%12;
+    assert.ok(e.studyLine.slice(0,2).every(row=>row.chord.tones.includes(pitch)));
+    assert.notEqual(n.freq,intro.at(-2).notes[0].freq);
+    if(options.seed===42)assert.deepEqual(intro.map(ev=>Math.round(ev.notes[0].freq)),[242,228,242,305,242,228,242]);
+    if(!options.start) {
+      assert.deepEqual(offline(recipe),score);
+      const legacy={...recipe};
+      delete legacy.sevenNoteIntro;
+      const old=offline(legacy);
+      const rest=s=>s.events.filter(ev=>ev.performer!=='arpeggio'||ev.time>=verse-1e-5)
+        .map(({id,...ev})=>ev);
+      assert.deepEqual(rest(old),rest(score));
+      if(options.seed===42)assert.equal(old.events.filter(ev=>ev.performer==='arpeggio'&&ev.time<verse).length,10);
+    }
+    for(const extra of [{duration:n.duration+.1},{introHold:false},{legato:false},{introHold:undefined}])
+      assert.throws(()=>core.validateScore({...score,events:[{...last,notes:[{...n,...extra}]}]}));
+    assert.throws(()=>core.validateScore({...score,version:80,events:[last]}));
+  }
+});
+
 test('only the homecoming gets half-time kicks and a beat-three snare before two clear bars',()=>{
   for (const seed of [42,0,4]) for (const start of [0,1797963467.6328]) {
     const {e,score}=run('short','arrival',{start,seed,step:.4});

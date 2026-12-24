@@ -1,6 +1,6 @@
 /* Compose away from the live coordinator and audio/UI threads. */
 "use strict";
-importScripts("modular-core.js?v=air-97");
+importScripts("modular-core.js?v=air-98");
 self.onmessage = ({ data }) => {
   try {
     // Historical handoffs reserve a closing minute; blocks reserve the final room tail.
@@ -55,7 +55,7 @@ self.onmessage = ({ data }) => {
     const granular = data.planner === "granular-lead-organ";
     const Planner = arrival ? OpenModular.ArrivalStudyEnsemble : connected ? OpenModular.ConnectedStudyEnsemble : arc ? OpenModular.ArcStudyEnsemble : dotted ? OpenModular.DottedStudyEnsemble : spectral ? OpenModular.SpectralStudyEnsemble : arch ? OpenModular.ArchStudyEnsemble : cathedral ? OpenModular.CathedralStudyEnsemble : arpeggio ? OpenModular.ArpeggioStudyEnsemble : openHats ? OpenModular.OpenHatStudyEnsemble : singing ? OpenModular.SingingStudyEnsemble : pulse ? OpenModular.PulseStudyEnsemble : free ? OpenModular.FreeStudyEnsemble : opening ? OpenModular.OpeningStudyEnsemble : residue ? OpenModular.ResidueStudyEnsemble : rhythmShift ? OpenModular.RhythmShiftStudyEnsemble : bellSwell ? OpenModular.BellSwellStudyEnsemble : hatVariation ? OpenModular.HatVariationStudyEnsemble : pickup ? OpenModular.PickupStudyEnsemble : bloom ? OpenModular.BloomStudyEnsemble : quietHat ? OpenModular.QuietHatStudyEnsemble : noRide ? OpenModular.NoRideStudyEnsemble : gentleBell ? OpenModular.GentleBellStudyEnsemble : referenceVoicing ? OpenModular.ReferenceVoicingStudyEnsemble : warmArc ? OpenModular.WarmArcStudyEnsemble : climate ? OpenModular.ClimateStudyEnsemble : muted ? OpenModular.MutedKickStudyEnsemble : foreground ? OpenModular.ForegroundStudyEnsemble : warm ? OpenModular.WarmStudyEnsemble : reference ? OpenModular.ReferenceEnsemble : moving ? OpenModular.MovingDubEnsemble : dub ? OpenModular.DubEnsemble : harmonic ? OpenModular.HarmonicEnsemble : structured ? OpenModular.StructuredEnsemble : separate ? OpenModular.DrummerEnsemble : faster ? OpenModular.FasterKitEnsemble : straight ? OpenModular.StraightKitEnsemble : dynamic ? OpenModular.DynamicKitEnsemble : groove ? OpenModular.GrooveKitEnsemble : responsive ? OpenModular.ResponsiveKitEnsemble : kit808 ? OpenModular.TR808KitEnsemble : seededTempo ? OpenModular.SeedTempoKitEnsemble : steady ? OpenModular.SteadyKitEnsemble : luminous ? OpenModular.LuminousEnsemble : rich ? OpenModular.RichPhraseEnsemble : remembering ? OpenModular.RememberingEnsemble : granular ? OpenModular.GranularLeadOrganEnsemble : scaleLead ? OpenModular.ScaleLeadOrganEnsemble : leadOrgan ? OpenModular.LeadOrganEnsemble : legacy ? OpenModular.Ensemble : OpenModular.BlockEnsemble;
     const ensemble = new Planner({ arrangement: data.arrangement, seed: data.seed, tone: data.tone, now: 0,
-      ...(arrival ? {openFinalHats:data.openFinalHats === true} : {}),
+      ...(arrival ? {openFinalHats:data.openFinalHats === true, sevenNoteIntro:data.sevenNoteIntro === true} : {}),
       durationLimit: legacy ? 1740 : 1770 });
     for (const player of data.players) {
       ensemble.join(player.id, { seed: player.seed, length: player.length, now: 0 });

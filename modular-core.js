@@ -5309,6 +5309,26 @@
     exportRecipe(){return {...super.exportRecipe(),planner:'arc-study'};}
   }
 
+  // Answer the three-note opening with the chorus. Keep its last note on
+  // both chords so its dotted echoes can cross into the first drum bar.
+  function openingReply(study,hook) {
+    const [home,verse]=study.studyLine, beat=home.beat;
+    const hz=n=>study.tone*2**(n/12);
+    const common=home.chord.tones.filter(n=>verse.chord.tones.includes(n));
+    const target=12*Math.log2(hook[3].note.freq/study.tone);
+    const previous=Math.round(12*Math.log2(hook[2].note.freq/study.tone));
+    const choices=Array.from({length:37},(_,i)=>i-6).filter(n=>
+      hz(n)>=165 && hz(n)<=570 && common.includes(pc(n)) && n!==previous);
+    const cost=n=>Math.abs(n-target)+.25*Math.abs(n-previous);
+    const landing=choices.reduce((a,b)=>cost(a)<=cost(b)?a:b);
+    return hook.map(({note,seed},i)=>{
+      const offset=[18.5,22.5,25,28][i]*beat;
+      const duration=i===3 ? home.span-offset : note.duration;
+      return {offset,seed,note:{...note,duration,volume:note.volume*[.9,.91,.8,.84][i],
+        ...(i===3 ? {freq:hz(landing),introHold:true} : {})}};
+    });
+  }
+
   // A half-time arrival for Short. Keep the old Arc recipe available so
   // saved scores and the original four-on-the-floor takes still match.
   class ArrivalStudyEnsemble extends ArcStudyEnsemble {
@@ -5316,9 +5336,10 @@
       super(options);
       if (isVocalLine(options.arrangement)) this.arrangement=options.arrangement;
       this.openFinalHats = options.openFinalHats !== false;
+      this.sevenNoteIntro = options.sevenNoteIntro !== false;
       const opening=this.studyLine[0], beat=opening.beat;
-      // Let the bell and organ speak alone for two bars. The saw answers
-      // with three pitches from the chorus, then joins the original figure.
+      // Let the bell and organ speak alone for two bars, then introduce
+      // three pitches from the chorus before the four-note response.
       // Reuse its timbres so no later note draws a different random value.
       const hook=this.studyLine[3].arpeggio.filter(a=>a.note.legato).slice(0,4);
       const start=hook[1].note.freq===this.tone*2**(opening.original/12) ? 0 : 1;
@@ -5327,7 +5348,9 @@
         return {offset:step*beat,seed,note:{...note,
           duration:[2,1.5,1.1][i]*beat,volume:note.volume*[.65,.73,.8][i]}};
       });
-      opening.arpeggio=[...answer,...opening.arpeggio.filter(a=>a.offset>=16*beat)];
+      const reply=this.sevenNoteIntro ? openingReply(this,hook) :
+        opening.arpeggio.filter(a=>a.offset>=16*beat);
+      opening.arpeggio=[...answer,...reply];
       if (this.arrangement==='layered-ah') splitAhLine(this);
     }
     makeBlock(at) {
@@ -5375,6 +5398,7 @@
     }
     exportRecipe(){
       return {...super.exportRecipe(),planner:'arrival-study',
+        ...(this.sevenNoteIntro ? {sevenNoteIntro:true} : {}),
         ...(this.openFinalHats ? {openFinalHats:true} : {})};
     }
     snapshot(now){return {...super.snapshot(now),version:lineVersion(this.arrangement, false)};}
@@ -5557,9 +5581,14 @@
           return {kind:n.kind,duration:n.duration,velocity:n.velocity,open:n.open,choke:n.choke,pan:n.pan,cutoff:n.cutoff,windowGain:n.windowGain??1,...(n.accentGain!==undefined?{accentGain:n.accentGain}:{}),...(n.bpm!==undefined?{bpm:n.bpm}:{})};
         }
         if (arpeggio && n?.kind === 'arpeggio') {
+          const introHold=n.introHold===true;
+          if (n.introHold!==undefined && (!introHold || ![73,75,77,79].includes(arrangementVersion) ||
+              !n.legato || Math.abs(n.duration-240/n.bpm)>1e-6)) fail();
+          const maxLength=introHold ? 240/110+1e-6 :
+            [74,76,78,80].includes(arrangementVersion) && n.legato ? 5.5 : 1.25;
           if (e.performer!=='arpeggio' || e.notes.length!==1 || ++arpCount>400 ||
               e.time-lastArp < (cathedral ? .10 : .20) || !number(n.freq,165,570) ||
-              !number(n.duration,cathedral ? .10 : .18,[74,76,78,80].includes(arrangementVersion) && n.legato ? 5.5 : 1.25) || !number(n.volume,0,.028) ||
+              !number(n.duration,cathedral ? .10 : .18,maxLength) || !number(n.volume,0,.028) ||
               !number(n.cutoff,690,cathedral ? 2250 : 1600) || !number(n.pan,-.35,.35) ||
               (arrangementVersion>=73 && (!Number.isInteger(n.bpm) || !number(n.bpm,110,130))) ||
               typeof n.legato!=='boolean' || (n.organ!==undefined && (cathedral || n.organ!==true))) fail();
@@ -5568,6 +5597,7 @@
           lastArp=e.time;
           return {kind:'arpeggio',freq:n.freq,duration:n.duration,volume:n.volume,
             cutoff:n.cutoff,pan:n.pan,legato:n.legato,...(n.organ?{organ:true}:{}),
+            ...(introHold ? {introHold:true} : {}),
             ...(arrangementVersion>=73 ? {bpm:n.bpm} : {}),
             ...(n.answerHz!==undefined ? {answerHz:n.answerHz} : {})};
         }
