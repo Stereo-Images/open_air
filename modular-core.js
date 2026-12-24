@@ -4487,7 +4487,7 @@
     }
     // Use the same offbeat openings, foot chokes and swung pickups in
     // both lengths. Each bar draws independently of the rest of the kit.
-    addOpenHatBar(hits, {index, bar, barAt, bpm, start, end, short, gain}) {
+    addOpenHatBar(hits, {index, bar, barAt, bpm, start, end, short, gain, ringFinalHat=false}) {
       const beat = 60/bpm;
       const snares = hits.filter(event => event.notes[0].kind === 'snare');
       const rng = random(this.seed ^ 0x534b4954 ^ Math.imul(index+1,0x48415453));
@@ -4503,9 +4503,10 @@
         const ghost = tick%2 === 1, open = !ghost && tick%4 === 2;
         const step = tick/4 + (ghost ? (swing-.5)*.5 : 0);
         const position = bar+step;
-        // End on a closed stroke. Every opening has its own choke, even
-        // if the following bar belongs to the original sparse ending.
-        if (position < start || position > end-1) continue;
+        // Leave the last offbeat open in Short. Neither a swung pickup
+        // nor the beat-four foot stroke should choke it.
+        if (position < start || position > end-(ringFinalHat ? 1.5 : 1)) continue;
+        const ring = ringFinalHat && position===end-1.5;
         const at = barAt+step*beat;
         const near = snares.some(event=>Math.abs(event.at-at)<.055);
         const weight = tick===0 ? .68 : tick===8 ? .61 : .51;
@@ -4515,7 +4516,7 @@
           seed:Math.floor(rng()*4294967296),
           hatShade:Math.sin((at-this.origin)*Math.PI*2/73+(this.seed%997)/997*Math.PI*2),
           ...(short ? {hatResidue:true} : {}),
-          notes:[{kind:'hat',bpm,duration:open ? .56*beat : ghost ? .025 : .043,
+          notes:[{kind:'hat',bpm,duration:ring ? Math.min(beat,.5) : open ? .56*beat : ghost ? .025 : .043,
             velocity:Math.max(.15,velocity*(near ? .72 : 1)),open,choke:.012,pan:.2,
             cutoff:open ? 10000 : ghost ? 9200 : 9800,
             accentGain:!ghost && !open && tick%8===0 ? 1.35 : 1,windowGain}]});
@@ -5336,8 +5337,10 @@
       super(options);
       if (isVocalLine(options.arrangement)) this.arrangement=options.arrangement;
       this.openFinalHats = options.openFinalHats !== false;
+      this.ringFinalHat = this.openFinalHats && options.ringFinalHat !== false;
       this.sevenNoteIntro = options.sevenNoteIntro !== false;
       this.quarterNotes = this.sevenNoteIntro && options.quarterNotes !== false;
+      this.vocalReleases = this.quarterNotes && isVocalLine(this.arrangement) && options.vocalReleases !== false;
       const opening=this.studyLine[0], beat=opening.beat;
       // Let the bell and organ speak alone for two bars, then introduce
       // three pitches from the chorus before the four-note response.
@@ -5356,6 +5359,15 @@
       // Keep the rests, downbeat and one-bar hold independent of note length.
       if (this.quarterNotes) {
         for (const {note} of opening.arpeggio) if (!note.introHold) note.duration=beat;
+      }
+      // Keep a single release per pitch. Let different vowels ring
+      // together, clearing the chord at the verse or on a rearticulation.
+      if (this.vocalReleases) {
+        for (const [i,{offset,note}] of opening.arpeggio.entries()) {
+          if (note.introHold) continue;
+          const next=opening.arpeggio.slice(i+1).find(a=>a.note.freq===note.freq);
+          note.introRelease=Math.min(14*beat,(next?.offset ?? opening.span)-offset-note.duration);
+        }
       }
       if (this.arrangement==='layered-ah') splitAhLine(this);
     }
@@ -5390,7 +5402,8 @@
       if (index===1 || index===3) hit(1.75,'snare',.11,.19);
       if (this.openFinalHats) {
         const hits = this.kitPending.slice(first);
-        this.addOpenHatBar(hits, {index, bar:index*4, barAt:at, bpm, start:0, end:24, short:true, gain});
+        this.addOpenHatBar(hits, {index, bar:index*4, barAt:at, bpm, start:0, end:24, short:true, gain,
+          ringFinalHat:this.ringFinalHat});
         this.kitPending.splice(first,this.kitPending.length-first,...hits);
         return;
       }
@@ -5406,6 +5419,8 @@
       return {...super.exportRecipe(),planner:'arrival-study',
         ...(this.sevenNoteIntro ? {sevenNoteIntro:true} : {}),
         ...(this.quarterNotes ? {quarterNotes:true} : {}),
+        ...(this.vocalReleases ? {vocalReleases:true} : {}),
+        ...(this.ringFinalHat ? {ringFinalHat:true} : {}),
         ...(this.openFinalHats ? {openFinalHats:true} : {})};
     }
     snapshot(now){return {...super.snapshot(now),version:lineVersion(this.arrangement, false)};}
@@ -5591,6 +5606,9 @@
           const introHold=n.introHold===true;
           if (n.introHold!==undefined && (!introHold || ![73,75,77,79].includes(arrangementVersion) ||
               !n.legato || Math.abs(n.duration-240/n.bpm)>1e-6)) fail();
+          if (n.introRelease!==undefined && (introHold || !n.legato || arpCount>=6 ||
+              ![75,77,79].includes(arrangementVersion) || Math.abs(n.duration-60/n.bpm)>1e-6 ||
+              !number(n.introRelease,.1,14*60/n.bpm+1e-6))) fail();
           const maxLength=introHold ? 240/110+1e-6 :
             [74,76,78,80].includes(arrangementVersion) && n.legato ? 5.5 : 1.25;
           if (e.performer!=='arpeggio' || e.notes.length!==1 || ++arpCount>400 ||
@@ -5605,6 +5623,7 @@
           return {kind:'arpeggio',freq:n.freq,duration:n.duration,volume:n.volume,
             cutoff:n.cutoff,pan:n.pan,legato:n.legato,...(n.organ?{organ:true}:{}),
             ...(introHold ? {introHold:true} : {}),
+            ...(n.introRelease!==undefined ? {introRelease:n.introRelease} : {}),
             ...(arrangementVersion>=73 ? {bpm:n.bpm} : {}),
             ...(n.answerHz!==undefined ? {answerHz:n.answerHz} : {})};
         }

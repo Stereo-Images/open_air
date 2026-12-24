@@ -93,7 +93,8 @@
   // Select the closest vowel on a log pitch scale. Advancing the read
   // position by the written frequency keeps tuning independent of register.
   root.OpenAirVoice = function recordedAh(ctx, note, random) {
-    const sr = 24000, n = Math.ceil(note.duration*sr);
+    const sr = 24000, gate = Math.ceil(note.duration*sr);
+    const n = Math.ceil((note.duration + (note.introRelease ?? 0))*sr);
     const buffer = ctx.createBuffer(2, n, sr);
     const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
     const distance = r => Math.abs(Math.log2(r.hz/note.freq));
@@ -149,12 +150,12 @@
         if (phase >= 64) phase -= 64;
       }
     }
-    // Match the energy of the cathedral line without changing its note
-    // dynamics. Avoid compensating away the decay on a long held pitch.
+    // Measure the written note alone. A long, quieter release should
+    // never cause the attack to be turned up to compensate.
     let energy = 0;
-    for (let i=0; i<n; i++) energy += left[i]**2 + right[i]**2;
+    for (let i=0; i<gate; i++) energy += left[i]**2 + right[i]**2;
     const target = held ? .337 : .354;
-    const gain = note.volume*target*Math.sqrt(n/Math.max(1e-9,energy));
+    const gain = note.volume*target*Math.sqrt(gate/Math.max(1e-9,energy));
     for (let i=0; i<n; i++) { left[i] *= gain; right[i] *= gain; }
     return buffer;
   };

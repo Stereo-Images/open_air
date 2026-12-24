@@ -40,6 +40,7 @@ function offline(recipe) {
   return JSON.parse(JSON.stringify(out.score));
 }
 const backing=score=>score.events.filter(e=>e.performer!=='arpeggio').map(({id,...e})=>e);
+const withoutReleases=score=>JSON.parse(JSON.stringify(score,(key,value)=>key==='introRelease'?undefined:value));
 for (const length of ['short','long']) {
   test(length+' has the same line on saw and organ and preserves every choir and kit event',()=>{
     const control=run(length,'choir'),saw=run(length,'arpeggio'),organ=run(length,'organ-arp');
@@ -396,6 +397,7 @@ test('Short sings seven notes and holds a common tone for the last bar before th
     const {e,score,recipe,arps}=run('short','recorded-ah',options);
     assert.equal(recipe.sevenNoteIntro,true);
     assert.equal(recipe.quarterNotes,true);
+    assert.equal(recipe.vocalReleases,true);
     const verse=score.events.filter(ev=>ev.notes[0].kind==='bell')[1].time;
     const kick=score.events.find(ev=>ev.notes[0].kind==='kick');
     if(options.drums!==false)assert.ok(Math.abs(kick.time-verse)<1e-5);
@@ -406,6 +408,18 @@ test('Short sings seven notes and holds a common tone for the last bar before th
     assert.ok(Math.abs(verse-firstBell.time-32*60/e.kitBpm)<1e-5);
     const last=intro.at(-1), n=last.notes[0];
     assert.ok(n.legato && n.introHold && !n.answerHz);
+    assert.equal(n.introRelease,undefined);
+    assert.equal(arps.filter(ev=>ev.notes[0].introRelease!==undefined).length,6);
+    for (const [i,ev] of intro.slice(0,6).entries()) {
+      const note=ev.notes[0], end=ev.time+note.duration+note.introRelease;
+      const repeat=intro.slice(i+1).find(a=>a.notes[0].freq===note.freq);
+      assert.ok(Math.abs(end-Math.min(ev.time+15*60/e.kitBpm,repeat?.time??verse))<1e-5);
+      assert.ok(note.introRelease>0);
+    }
+    if(options.seed===42) {
+      const sounding=intro.filter(ev=>ev.time+ev.notes[0].duration+(ev.notes[0].introRelease??0)>verse-.5);
+      assert.deepEqual(sounding.map(ev=>Math.round(ev.notes[0].freq)),[305,228,242]);
+    }
     assert.ok(Math.abs(n.duration-240/e.kitBpm)<1e-6);
     assert.ok(Math.abs(last.time+n.duration-verse)<1e-5);
     const pitch=(Math.round(12*Math.log2(n.freq/e.tone))+120)%12;
@@ -415,11 +429,13 @@ test('Short sings seven notes and holds a common tone for the last bar before th
     if(!options.start) {
       assert.deepEqual(offline(recipe),score);
       const legacy={...recipe};
+      delete legacy.vocalReleases;
+      assert.deepEqual(offline(legacy),withoutReleases(score));
       delete legacy.quarterNotes;
       const prior=offline(legacy);
       const normalized=s=>s.events.map(ev=>ev.performer==='arpeggio' && ev.time<last.time-1e-5 ?
         {...ev,notes:[{...ev.notes[0],duration:60/e.kitBpm}]} : ev);
-      assert.deepEqual(normalized(prior),score.events);
+      assert.deepEqual(normalized(prior),withoutReleases(score).events);
       assert.notDeepEqual(prior.events,score.events);
       delete legacy.sevenNoteIntro;
       const old=offline(legacy);
@@ -431,6 +447,10 @@ test('Short sings seven notes and holds a common tone for the last bar before th
     for(const extra of [{duration:n.duration+.1},{introHold:false},{legato:false},{introHold:undefined}])
       assert.throws(()=>core.validateScore({...score,events:[{...last,notes:[{...n,...extra}]}]}));
     assert.throws(()=>core.validateScore({...score,version:80,events:[last]}));
+    const first=intro[0];
+    for (const introRelease of [-1,0,NaN,Infinity,8,'2'])
+      assert.throws(()=>core.validateScore({...score,events:[{...first,notes:[{...first.notes[0],introRelease}]}]}));
+    for (const version of [73,80]) assert.throws(()=>core.validateScore({...score,version,events:[first]}));
   }
 });
 
@@ -459,7 +479,10 @@ test('Short uses the Long open-hat groove only under the final six half-time bar
   for (const seed of [0,4,42]) {
     const {score,recipe,e}=run('short','recorded-ah',{seed});
     assert.equal(recipe.openFinalHats,true);
+    assert.equal(recipe.ringFinalHat,true);
     const prior={...recipe};
+    delete prior.ringFinalHat;
+    const closed=offline(prior);
     delete prior.openFinalHats;
     const old=offline(prior);
     const beat=60/e.kitBpm, home=score.events.filter(ev=>ev.notes[0].kind==='bell').at(-1).time;
@@ -471,17 +494,23 @@ test('Short uses the Long open-hat groove only under the final six half-time bar
     const hats=score.events.filter(finalHat);
     const at=step=>hats.find(h=>Math.abs(h.time-home-step*beat)<1e-6);
     assert.equal(hats.filter(h=>h.notes[0].open).length,23);
-    for (let i=0;i<24;i++) {
+    for (let i=0;i<23;i++) {
       assert.equal(at(i).notes[0].open,false);
-      if(i<23) {
-        const offbeat=at(i+.5).notes[0];
-        assert.equal(offbeat.open,true);
-        assert.ok(offbeat.duration>.5*beat && offbeat.velocity<=.4);
-      }
+      const offbeat=at(i+.5).notes[0];
+      assert.equal(offbeat.open,true);
+      assert.ok(offbeat.duration>.5*beat && offbeat.velocity<=.4);
     }
     assert.ok(hats.some(e=>e.notes[0].velocity<.23));
     assert.ok(hats.every(e=>e.hatResidue));
-    assert.equal(hats.at(-1),at(23));
+    assert.equal(hats.at(-1),at(22.5));
+    assert.equal(hats.at(-1).notes[0].duration,Math.min(beat,.5));
+    const stop=score.events.find(e=>e.notes[0].kind==='kit-stop');
+    assert.ok(hats.at(-1).time+hats.at(-1).notes[0].duration<stop.time);
+    const oldHats=closed.events.filter(finalHat);
+    assert.equal(oldHats.at(-1).notes[0].open,false);
+    assert.ok(Math.abs(oldHats.at(-1).time-home-23*beat)<1e-6);
+    assert.deepEqual(hats.slice(0,-1),oldHats.slice(0,hats.length-1));
+    assert.deepEqual(rest(closed),rest(score));
     assert.ok(hats.at(-1).notes[0].windowGain<.5);
   }
 });
@@ -502,7 +531,7 @@ for (const length of ['short','long']) {
       assert.equal(ah.recipe.arrangement,'cathedral-ah');
       assert.equal(ah.score.version,length==='short'?75:76);
       assert.ok(ah.arps.length>0);
-      assert.deepEqual({...ah.score,version:saw.score.version},saw.score);
+      assert.deepEqual({...withoutReleases(ah.score),version:saw.score.version},saw.score);
       assert.deepEqual(offline(ah.recipe),ah.score);
     }
   });
@@ -515,7 +544,7 @@ for (const length of ['short','long']) {
       const {score,arps,recipe}=run(length,'recorded-ah',options);
       assert.equal(recipe.arrangement,'recorded-ah');
       assert.equal(score.version,length==='short'?79:80);
-      assert.deepEqual(score,{...saw.score,version:score.version});
+      assert.deepEqual(withoutReleases(score),{...saw.score,version:score.version});
       assert.deepEqual(offline({...recipe,drumMix:2}),{...score,drumMix:2});
       const sustained=arps.find(e=>e.notes[0].legato);
       assert.ok(sustained);

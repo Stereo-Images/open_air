@@ -1,6 +1,6 @@
 /* A shared conductor, with one explicitly started audio host for every voice. */
 "use strict";
-importScripts("modular-core.js?v=air-99");
+importScripts("modular-core.js?v=air-100");
 const { ArpeggioStudyEnsemble, OpenHatStudyEnsemble, clock } = OpenModular;
 const clients = new Map();
 let ensemble = null, host = null, nextId = 0, lastState = 0, performanceLength = null, performanceRecipe = null;
@@ -152,9 +152,9 @@ setInterval(() => {
   if (ensemble && host) {
     const { events, ended } = ensemble.plan(now);
     for (const event of events) {
-      for (const {kind, freq, duration, vowel} of event.notes) {
+      for (const {kind, freq, duration, introRelease=0, vowel} of event.notes) {
         if (!['bell', 'organ', 'bass', 'vowel', 'arpeggio'].includes(kind)) continue;
-        parts.push({id: kind === 'bass' ? 'bass' : event.performer, at: event.at, end: event.at + duration, kind: vowel ? 'vowel' : kind, freq});
+        parts.push({id: kind === 'bass' ? 'bass' : event.performer, at: event.at, end: event.at + duration + introRelease, kind: vowel ? 'vowel' : kind, freq});
         nextPartChange = Math.min(nextPartChange, event.at);
       }
       broadcast({ type: "event", event });

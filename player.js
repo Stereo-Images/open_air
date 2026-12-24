@@ -1584,10 +1584,12 @@
     noise.start(time);noise.stop(end);
   }
 
+  const soundingDuration = note => note.duration + (note.introRelease ?? 0);
+
   // Three synthetic singers share one written line. On selected notes
   // the right-hand part opens out into a quieter chord tone.
   function sungAhBuffer(ctx, note) {
-    const sr=24000, n=Math.ceil(note.duration*sr), hold=note.legato;
+    const sr=24000, gate=Math.ceil(note.duration*sr), n=Math.ceil(soundingDuration(note)*sr), hold=note.legato;
     const buffer=ctx.createBuffer(2,n,sr);
     const left=buffer.getChannelData(0), right=buffer.getChannelData(1);
     const random=mulberry32(note.airSeed^0x41484F50);
@@ -1643,9 +1645,9 @@
           b[j]=a[j];a[j]=v;
         }
         const envelope=smooth((t-pickup)/attack)*smooth(remaining/release)*
-          (1-(hold ? .24 : .19)*t/note.duration+.052*vibratoDepth);
+          (1-(hold ? .24 : .19)*Math.min(t,note.duration)/note.duration+.052*vibratoDepth);
         samples[k]=envelope*(v+.21*(white-air));
-        energy+=samples[k]*samples[k];env2+=envelope*envelope;
+        if (k<gate) {energy+=samples[k]*samples[k];env2+=envelope*envelope;}
       }
       const pan=center+.38*voice;
       const gain=(answer ? .53 : voice ? .47 : .68)*Math.sqrt(env2/Math.max(energy,1e-9));
@@ -1656,8 +1658,8 @@
     }
     // Keep the score dynamics despite differences in formant alignment.
     let power=0;
-    for(let k=0;k<n;k++) power+=left[k]*left[k]+right[k]*right[k];
-    const level=note.volume*(hold ? .337 : .268)*Math.sqrt(n/Math.max(power,1e-9));
+    for(let k=0;k<gate;k++) power+=left[k]*left[k]+right[k]*right[k];
+    const level=note.volume*(hold ? .337 : .268)*Math.sqrt(gate/Math.max(power,1e-9));
     for(let k=0;k<n;k++) {left[k]*=level;right[k]*=level;}
     return buffer;
   }
@@ -1671,10 +1673,19 @@
         ? window.OpenAirVoice(ctx, note, mulberry32(note.airSeed ^ 0x41485231))
         : sungAhBuffer(ctx, note);
       dry.gain.value = note.recorded ? 1.34 : note.legato ? 1 : note.layered ? .93 : 1.12;
-      source.connect(dry);dry.connect(destination);
-      const tail=cathedralSend(own,ctx,source,destination,wetSend,note);
+      // Fade the pitched release before the split so dry voice, room
+      // and dotted echoes follow the same breath. The buffer ends at zero.
+      let voice=source;
+      if (note.introRelease) {
+        voice=own(ctx.createGain());
+        voice.gain.setValueAtTime(1,time+note.duration);
+        voice.gain.exponentialRampToValueAtTime(.58,time+soundingDuration(note));
+        source.connect(voice);
+      }
+      voice.connect(dry);dry.connect(destination);
+      const tail=cathedralSend(own,ctx,voice,destination,wetSend,note);
       source.start(time);
-      registerVoice(ctx,nodes,time+note.duration+tail);
+      registerVoice(ctx,nodes,time+soundingDuration(note)+tail);
     } catch(error) {
       for (const node of nodes) {
         try {node.stop?.(time);} catch {}
@@ -2947,7 +2958,7 @@
       const score = window.OpenModular.validateScore(input);
       const groups = score.events.map(event => planEvent(event, event.time, score.version));
       groups.at(-1).ending = true;
-      const lastEnd = Math.max(...groups.flatMap(g => g.notes.map(n => n.time + n.duration)));
+      const lastEnd = Math.max(...groups.flatMap(g => g.notes.map(n => n.time + soundingDuration(n))));
       const roomSeconds = window.OpenModular.roomSeconds(score.version);
       return { modular: true, version: score.version, drumMix: score.drumMix, highpass: score.version >= 12,
         roomSeconds, roomProfile: window.OpenModular.roomProfile(score.version),
@@ -3037,7 +3048,7 @@
       const channel = output.channels.get(note.kind === 'bass' ? 'bass' : event.performer);
       if (!channel) return;
       const tail = note.kind === 'hat' ? 8 * 0.75 * note.kitBeat : 0;
-      channel.until = Math.max(channel.until, at + note.duration + tail + VOICE_SETTLE_SECONDS);
+      channel.until = Math.max(channel.until, at + soundingDuration(note) + tail + VOICE_SETTLE_SECONDS);
       renderGroup(ctx, channel.dry, channel.wet, group, at);
     }
     const api = Object.freeze({

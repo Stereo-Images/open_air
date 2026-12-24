@@ -235,6 +235,32 @@ test('Open Air uses the same recorded vowel, onsets and stereo signal on live an
   await render(80,true,5.5,570);
 });
 
+test('Short vocal releases carry real vowel audio past the quarter and fade before the dry and wet split', async () => {
+  const h=modularAudioHarness(), audio=h.sandbox.OpenModularAudio;
+  for (const version of [79,75,77]) {
+    await audio.start(42,version,2);
+    const ctx=h.contexts[0], before=ctx.nodes.length;
+    const note={kind:'arpeggio',freq:242,volume:.018,pan:-.1,bpm:120,cutoff:1500,
+      legato:true,duration:.5,introRelease:2.5};
+    assert.ok(audio.schedule({at:1,seed:81,performer:'arpeggio',notes:[note]}));
+    const source=ctx.nodes.slice(before).find(n=>n.kind==='bufferSource');
+    const fade=source.connections[0];
+    assert.deepEqual(fade.gain.events,[['set',1,source.startTime+.5],['exp',.58,source.startTime+3]]);
+    assert.equal(fade.connections.length,2);
+    assert.equal(source.buffer.length,3*24000);
+    let gateEnergy=0;
+    for (const ch of [0,1]) {
+      const x=source.buffer.getChannelData(ch);
+      gateEnergy+=x.subarray(0,12000).reduce((s,v)=>s+v*v,0);
+      assert.ok(x.subarray(48000,60000).some(v=>Math.abs(v)>.001));
+      assert.equal(x.at(-1),0);
+      assert.ok(x.every(Number.isFinite));
+    }
+    assert.ok(Math.abs(Math.sqrt(gateEnergy/12000)-.337*note.volume)<1e-7);
+    audio.stop();h.advance(.2);
+  }
+});
+
 test('only the new snare excites the short bright room, with a quieter tail on pickups', async () => {
   const h = modularAudioHarness(), audio=h.sandbox.OpenModularAudio;
   const event = {at:1,seed:42,performer:'d',notes:[{kind:'snare',duration:.14,velocity:.25,

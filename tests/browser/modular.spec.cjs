@@ -388,6 +388,10 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   const intro=voice.filter(e=>e.time<kicks[0].time-1e-5);
   expect(intro).toHaveLength(7);
   expect(intro.slice(0,6).every(e=>Math.abs(e.notes[0].duration-beat)<1e-6)).toBe(true);
+  expect(intro.slice(0,6).every(e=>e.notes[0].introRelease>0)).toBe(true);
+  const lastHat=score.events.findLast(e=>e.notes[0].kind==='hat');
+  expect(lastHat.notes[0].open).toBe(true);
+  expect(lastHat.notes[0].duration).toBeCloseTo(Math.min(beat,.5),5);
   expect(kicks[0].time-bells[0].time).toBeCloseTo(32*beat,5);
   expect(intro[6].notes[0].introHold).toBe(true);
   expect(intro[6].notes[0].duration).toBeCloseTo(4*beat,5);
