@@ -8,7 +8,7 @@ Open Air is a generative electronic quintet for bells, organ, bass, voice and dr
 
 The title recalls the open window of [*Open*](https://github.com/Stereo-Images/open), the breath behind the sung notes and Bach’s *Air*, an inspiration for the moving line over held chords.
 
-In **Short**, a bell marks the first chord. A wordless voice answers with three notes that return in the chorus. When the opening chord comes back, the drums fall into half-time while the voice keeps moving. **Long** gives the instruments more room. The kick slows as the hats speed up. Held notes carry the melody across chord changes.
+In **Short**, a bell marks the first chord. A wordless voice sings three notes, answers with four and holds the seventh until the drums enter. When the opening chord comes back, the drums fall into half-time while the voice keeps moving. **Long** gives the instruments more room. The kick slows as the hats speed up. Held notes carry the melody across chord changes.
 
 ## Listening
 
@@ -75,7 +75,7 @@ In Short the harmony appears occasionally in the introduction and verses, fills 
 
 The three “ah” arrangements and the cathedral saw share a 56-bar form. With fewer players the inner voices thin out. The timing stays the same with the drummer off.
 
-The opening melody shapes a verse and a four-note chorus. Each chorus repeats the same tune twice. The pitches belong to both the first chorus chord and the final chord, so the bass can change under a familiar melody. The longer notes carry the tune. Quick, lower notes answer them. A soft bell marks the top of each new chord while the organ and bass sustain. The first bell and a softer bass get two bars before the voice answers with three notes from the chorus. The bell stays within the chord. The separate sustained choir passage is reserved for Long in these arrangements.
+The opening melody shapes a verse and a four-note chorus. Each chorus repeats the same tune twice. The pitches belong to both the first chorus chord and the final chord, so the bass can change under a familiar melody. The longer notes carry the tune. Quick, lower notes answer them. A soft bell marks the top of each new chord while the organ and bass sustain. The first bell and a softer bass get two bars to themselves. The voice takes three notes from the chorus and follows with a four-note reply. The first six notes last a quarter note each, with rests between them. The seventh lasts one bar. It lands on a pitch shared by the introduction and first verse, so the dotted echoes carry across the chord change. The bell stays within the chord. The separate sustained choir passage is reserved for Long in these arrangements.
 
 The tempo stays fixed throughout. With a drummer, the last chord brings the only half-time passage. The kick lands on beats one and three. The snare accents three, with light pickups in bars two and four. Closed hats mark each beat, open hats answer on the offbeats and occasional swung sixteenths cut the openings short. The last stroke closes the hats before the two-bar release. The melody and its dotted echoes keep their pace. Each column below gives the length of a single chord in bars.
 
@@ -87,7 +87,7 @@ The tempo stays fixed throughout. With a drummer, the last chord brings the only
 
 | Bars | Section | What to listen for in Luminous, seed 42 at 121 Hz |
 | --- | --- | --- |
-| 1–8 | Introduction | At **0:02** the bell sounds over Imaj9. At **0:06** the voice answers with the last three notes of the hook. |
+| 1–8 | Introduction | At **0:02** the bell sounds over Imaj9. At **0:06.4** the voice begins with six quarter notes separated by rests. It holds the last 242 Hz note from **0:16.1** to the first kick at **0:18.1**. |
 | 9–16 | Verse 1 | At **0:18** the change to ii7 brings in a quarter-note kick and offbeat hats. The beat stays at 121 BPM. A bar of space sets up the hook. |
 | 17–24 | Chorus 1 | At **0:34** the full tune comes in over vi9. The upper notes are approximately 305, 242, 228 and 242 Hz. |
 | 25–32 | Verse 2 | At **0:50** the bass moves to iii7 and the voice reverses the order of its verse notes. |
@@ -96,7 +96,7 @@ The tempo stays fixed throughout. With a drummer, the last chord brings the only
 | 49–54 | Final chorus | At **1:37** the suspended chord resolves to the opening major ninth. The chorus returns with six bars of half-time drums. The open and closed hats keep moving as the kit fades. |
 | 55–56 | Release | At **1:49** the kit drops out. The last sung note hangs over the held chord and the room rings out. |
 
-The route, tempo, pitches and timbres come from the seed and the players. The four players in this example use seeds 81, 217, 353 and 489, with drummer 91. New Short performances with the sung line or cathedral saw use the `arrival-study` recipe with `openFinalHats` enabled. Earlier recipes without that flag keep their sparse final hats. Saved `arc-study` recipes keep the early saw entry and drumless final chorus. Existing `dotted-study` Short recipes retain their free opening, two-bar changes, choir and changing pulse.
+The route, tempo, pitches and timbres come from the seed and the players. The four players in this example use seeds 81, 217, 353 and 489, with drummer 91. New Short performances with the sung line or cathedral saw use the `arrival-study` recipe with `sevenNoteIntro`, `quarterNotes` and `openFinalHats` enabled. Earlier recipes keep their original opening and final hats when the corresponding flags are absent. Saved `arc-study` recipes keep the early saw entry and drumless final chorus. Existing `dotted-study` Short recipes retain their free opening, two-bar changes, choir and changing pulse.
 
 ### Long with voice or cathedral saw
 

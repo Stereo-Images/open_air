@@ -137,7 +137,10 @@
         const air = (d-diff2)*breath;
         previous2 = previous; previous = noise;
         diff2 = diff; diff = d;
-        const fall = held ? .32+.68*Math.exp(-t/.238) : Math.exp(-t/.082);
+        // The last bar before the drums is sung in one breath. Sustain
+        // the vowel through the bar, then release into the same room.
+        const fall = note.introHold ? .63+.37*Math.exp(-t/.32) :
+          held ? .32+.68*Math.exp(-t/.238) : Math.exp(-t/.082);
         const gain = (side ? .32 : 1)*opening*fall*smooth(remaining/release);
         const sample = gain*(vowel/2048+air);
         left[i] += l*sample;

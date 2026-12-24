@@ -385,6 +385,13 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   expect(voice[0].time-bells[0].time).toBeCloseTo(8.5*beat,5);
   expect(voice[0].notes[0].freq).not.toBe(bells[0].notes[0].freq);
   expect(kicks).toHaveLength(172);
+  const intro=voice.filter(e=>e.time<kicks[0].time-1e-5);
+  expect(intro).toHaveLength(7);
+  expect(intro.slice(0,6).every(e=>Math.abs(e.notes[0].duration-beat)<1e-6)).toBe(true);
+  expect(kicks[0].time-bells[0].time).toBeCloseTo(32*beat,5);
+  expect(intro[6].notes[0].introHold).toBe(true);
+  expect(intro[6].notes[0].duration).toBeCloseTo(4*beat,5);
+  expect(intro[6].time+intro[6].notes[0].duration).toBeCloseTo(kicks[0].time,5);
   expect(kicks.slice(0,160).every((e,i) => Math.abs(e.time-bells[1].time-i*beat)<1e-5)).toBe(true);
   expect(kicks.slice(160).every((e,i) => Math.abs(e.time-bells.at(-1).time-2*i*beat)<1e-5)).toBe(true);
   expect(wav.toString('ascii', 0, 4)).toBe('RIFF');
