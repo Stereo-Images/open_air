@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const core = require('../modular-core');
 
-function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2,start=0}={}) {
+function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2,start=0,vocalOpening}={}) {
   const Planner = ['cathedral-ah','layered-ah','recorded-ah'].includes(arrangement) ?
     (length==='short'?core.ArrivalStudyEnsemble:core.ConnectedStudyEnsemble) :
     arrangement==='arrival' ? core.ArrivalStudyEnsemble :
@@ -15,7 +15,7 @@ function run(length, arrangement, {seed=42,tone=121,players=4,drums=true,step=.2
     arrangement==='arch' ? core.ArchStudyEnsemble :
     arrangement==='cathedral' ? core.CathedralStudyEnsemble :
     arrangement==='choir' ? core.OpenHatStudyEnsemble : core.ArpeggioStudyEnsemble;
-  const e = new Planner({seed,tone,arrangement,now:start});
+  const e = new Planner({seed,tone,arrangement,now:start,vocalOpening});
   for (let i=0;i<players;i++) e.join('w'+i,{length,seed:81+136*i,now:start});
   if (drums) e.join('d',{length,seed:91,role:'drummer',level:1,now:start});
   const recipe=e.exportRecipe(), dispatched=[];
@@ -398,12 +398,13 @@ test('Short sings seven notes and holds a common tone for the last bar before th
     assert.equal(recipe.sevenNoteIntro,true);
     assert.equal(recipe.quarterNotes,true);
     assert.equal(recipe.vocalReleases,true);
+    assert.equal(recipe.vocalOpening,'ninth-seventh');
     const verse=score.events.filter(ev=>ev.notes[0].kind==='bell')[1].time;
     const kick=score.events.find(ev=>ev.notes[0].kind==='kick');
     if(options.drums!==false)assert.ok(Math.abs(kick.time-verse)<1e-5);
     const intro=arps.filter(ev=>ev.time<verse-1e-5);
     assert.equal(intro.length,7);
-    assert.ok(intro.slice(0,6).every(ev=>Math.abs(ev.notes[0].duration-60/e.kitBpm)<1e-8));
+    assert.ok(intro.every((ev,i)=>Math.abs(ev.notes[0].duration-[2,1,1,2,1,2,4][i]*60/e.kitBpm)<1e-8));
     const firstBell=score.events.find(ev=>ev.notes[0].kind==='bell');
     assert.ok(Math.abs(verse-firstBell.time-32*60/e.kitBpm)<1e-5);
     const last=intro.at(-1), n=last.notes[0];
@@ -412,7 +413,7 @@ test('Short sings seven notes and holds a common tone for the last bar before th
     assert.equal(arps.filter(ev=>ev.notes[0].introRelease!==undefined).length,6);
     for (const [i,ev] of intro.slice(0,6).entries()) {
       const note=ev.notes[0], end=ev.time+note.duration+note.introRelease;
-      const repeat=intro.slice(i+1).find(a=>a.notes[0].freq===note.freq);
+      const repeat=i===1 ? intro[5] : intro.slice(i+1).find(a=>a.notes[0].freq===note.freq);
       assert.ok(Math.abs(end-Math.min(ev.time+15*60/e.kitBpm,repeat?.time??verse))<1e-5);
       assert.ok(note.introRelease>0);
     }
@@ -425,17 +426,31 @@ test('Short sings seven notes and holds a common tone for the last bar before th
     const pitch=(Math.round(12*Math.log2(n.freq/e.tone))+120)%12;
     assert.ok(e.studyLine.slice(0,2).every(row=>row.chord.tones.includes(pitch)));
     assert.notEqual(n.freq,intro.at(-2).notes[0].freq);
-    if(options.seed===42)assert.deepEqual(intro.map(ev=>Math.round(ev.notes[0].freq)),[242,228,242,305,242,228,242]);
+    if(options.seed===42)assert.deepEqual(intro.map(ev=>Math.round(ev.notes[0].freq)),[242,272,242,305,242,228,242]);
     if(!options.start) {
       assert.deepEqual(offline(recipe),score);
       const legacy={...recipe};
+      delete legacy.vocalOpening;
+      const quarters=offline(legacy);
+      assert.deepEqual(quarters,run('short','recorded-ah',{...options,vocalOpening:false}).score);
+      if (options.seed===42) {
+        // The chosen take changed only the second pitch and three gates.
+        const expected=structuredClone(quarters);
+        const notes=expected.events.filter(ev=>ev.performer==='arpeggio').slice(0,7).map(ev=>ev.notes[0]);
+        notes[1].freq=121*2**(14/12);
+        for (const i of [0,3,5]) {
+          notes[i].introRelease-=notes[i].duration;
+          notes[i].duration*=2;
+        }
+        assert.deepEqual(score,expected);
+      }
       delete legacy.vocalReleases;
-      assert.deepEqual(offline(legacy),withoutReleases(score));
+      assert.deepEqual(offline(legacy),withoutReleases(quarters));
       delete legacy.quarterNotes;
       const prior=offline(legacy);
       const normalized=s=>s.events.map(ev=>ev.performer==='arpeggio' && ev.time<last.time-1e-5 ?
         {...ev,notes:[{...ev.notes[0],duration:60/e.kitBpm}]} : ev);
-      assert.deepEqual(normalized(prior),withoutReleases(score).events);
+      assert.deepEqual(normalized(prior),withoutReleases(quarters).events);
       assert.notDeepEqual(prior.events,score.events);
       delete legacy.sevenNoteIntro;
       const old=offline(legacy);
@@ -454,13 +469,50 @@ test('Short sings seven notes and holds a common tone for the last bar before th
   }
 });
 
-test('Short accepts held two-beat vowels in a recorded opening without extending its release window',()=>{
+test('Short keeps the ninth and seventh distinct in all three harmonies and vocal registers',()=>{
+  for(const seed of [42,0,4,23,99]) for(const tone of [110,121,143,164,165,190,200]) {
+    const e=new core.ArrivalStudyEnsemble({seed,tone,arrangement:'recorded-ah',now:0});
+    const [home,verse]=e.studyLine, tones=home.chord.tones;
+    const notes=home.arpeggio.map(({note})=>Math.round(12*Math.log2(note.freq/tone)));
+    const degrees=notes.map(n=>(120+n)%12);
+    assert.notEqual(notes[0],home.original);
+    assert.ok(notes.every((n,i)=>!i || (n!==notes[i-1] && Math.abs(n-notes[i-1])<=7)));
+    assert.ok([0,2,3,4].every(i=>tones.slice(0,3).includes(degrees[i])));
+    assert.equal(degrees[1],tones[4]);
+    assert.equal(degrees[5],tones[3]);
+    assert.equal(degrees[6],verse.chord.tones.includes(0)?0:tones[4]);
+    assert.ok(verse.chord.tones.includes(degrees[6]));
+    assert.ok(notes[6]>notes[5]);
+  }
+});
+
+test('Short can sing three beats on the same three notes with identical release endpoints',()=>{
+  for(const seed of [42,0,4]) {
+    const {score,arps,recipe,e}=run('short','recorded-ah',{seed,vocalOpening:'sustained'});
+    assert.equal(recipe.vocalOpening,'sustained');
+    assert.deepEqual(offline(recipe),score);
+    const base=run('short','recorded-ah',{seed});
+    for (const i of [0,3,5]) {
+      const n=arps[i].notes[0], original=base.arps[i].notes[0], beat=60/e.kitBpm;
+      assert.ok(Math.abs(n.duration-3*beat)<1e-8);
+      assert.ok(Math.abs(n.introRelease-original.introRelease+beat)<1e-8);
+      n.duration=original.duration;
+      n.introRelease=original.introRelease;
+    }
+    assert.deepEqual(score,base.score);
+  }
+});
+
+test('Short accepts held two- and three-beat vowels in a recorded opening without extending its release window',()=>{
   const {score,arps}=run('short','recorded-ah');
   const event=arps[0], n=event.notes[0], beat=60/n.bpm;
   const check=(beats,release,version=79)=>core.validateScore({...score,version,
     events:[{...event,notes:[{...n,duration:beats*beat,introRelease:release*beat}]}]});
   assert.equal(check(2,13).events[0].notes[0].duration,2*beat);
   assert.throws(()=>check(2,13.01));
+  assert.equal(check(3,12).events[0].notes[0].duration,3*beat);
+  assert.throws(()=>check(3,12.01));
+  assert.throws(()=>check(4,1));
   assert.throws(()=>check(1.5,2));
   for (const version of [73,75,77,80]) assert.throws(()=>check(2,2,version));
 });
@@ -558,13 +610,16 @@ for (const length of ['short','long']) {
 }
 
 for (const length of ['short','long']) {
-  test(length+' recorded ah keeps every saw note, chord and drum event in live and full scores',()=>{
+  test(length+' recorded ah shares the saw score outside its opening and matches the export',()=>{
     for (const options of [{}, {seed:0,players:2,drums:false,tone:110}, {seed:4,tone:200}]) {
       const saw=run(length,length==='short'?'arrival':'connected',options);
       const {score,arps,recipe}=run(length,'recorded-ah',options);
       assert.equal(recipe.arrangement,'recorded-ah');
       assert.equal(score.version,length==='short'?79:80);
-      assert.deepEqual(withoutReleases(score),{...saw.score,version:score.version});
+      const prior=length==='short'?offline({...recipe,vocalOpening:false}):score;
+      assert.deepEqual(withoutReleases(prior),{...saw.score,version:score.version});
+      const rest=s=>s.events.filter(e=>e.notes[0].introRelease===undefined && !e.notes[0].introHold);
+      assert.deepEqual(rest(score),rest(prior));
       assert.deepEqual(offline({...recipe,drumMix:2}),{...score,drumMix:2});
       const sustained=arps.find(e=>e.notes[0].legato);
       assert.ok(sustained);

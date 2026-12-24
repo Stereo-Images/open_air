@@ -5348,6 +5348,40 @@
     });
   }
 
+  // Shape the recorded opening around two neighbours of the tonic. Keep
+  // the ninth in the question and reserve the seventh for the last approach.
+  function ninthSeventhOpening(study) {
+    const [home,verse]=study.studyLine;
+    const [root,third,fifth,seventh,ninth]=home.chord.tones;
+    const triad=[root,third,fifth];
+    // Borrowed light goes to iii7, which shares the ninth but not the root.
+    const landing=verse.chord.tones.includes(root) ? root : ninth;
+    const degrees=[triad,[ninth],triad,triad,triad,[seventh],[landing]];
+    const hz=n=>study.tone*2**(n/12);
+    const range=Array.from({length:37},(_,i)=>i-6).filter(n=>hz(n)>=165 && hz(n)<=570);
+    // Keep the closest voicing to this seed's chorus, one candidate per
+    // last pitch. Avoid repeated attacks and leaps larger than a fifth.
+    let paths=[{pitches:[],cost:0}];
+    for (const [i,{note}] of home.arpeggio.entries()) {
+      const target=Math.round(12*Math.log2(note.freq/study.tone));
+      const next=[];
+      for (const n of range) {
+        if (!degrees[i].includes(pc(n)) || (!i && n===home.original)) continue;
+        let best;
+        for (const {pitches,cost} of paths) {
+          const step=i ? n-pitches.at(-1) : 0;
+          if (i && (!step || Math.abs(step)>7)) continue;
+          const total=cost+Math.abs(n-target)+2*Math.max(0,Math.abs(step)-5);
+          if (!best || total<best.cost) best={pitches:[...pitches,n],cost:total};
+        }
+        if (best) next.push(best);
+      }
+      paths=next;
+    }
+    const {pitches}=paths.reduce((a,b)=>a.cost<=b.cost?a:b);
+    home.arpeggio.forEach(({note},i)=>{ note.freq=hz(pitches[i]); });
+  }
+
   // A half-time arrival for Short. Keep the old Arc recipe available so
   // saved scores and the original four-on-the-floor takes still match.
   class ArrivalStudyEnsemble extends ArcStudyEnsemble {
@@ -5359,6 +5393,9 @@
       this.sevenNoteIntro = options.sevenNoteIntro !== false;
       this.quarterNotes = this.sevenNoteIntro && options.quarterNotes !== false;
       this.vocalReleases = this.quarterNotes && isVocalLine(this.arrangement) && options.vocalReleases !== false;
+      const phrasing=options.vocalOpening ?? 'ninth-seventh';
+      this.vocalOpening=this.vocalReleases && this.arrangement==='recorded-ah' &&
+        ['ninth-seventh','sustained'].includes(phrasing) ? phrasing : null;
       const opening=this.studyLine[0], beat=opening.beat;
       // Let the bell and organ speak alone for two bars, then introduce
       // three pitches from the chorus before the four-note response.
@@ -5373,18 +5410,28 @@
       const reply=this.sevenNoteIntro ? openingReply(this,hook) :
         opening.arpeggio.filter(a=>a.offset>=16*beat);
       opening.arpeggio=[...answer,...reply];
-      // Articulate six equal quarters within the eight-bar introduction.
+      // Start with six quarters before shaping the recorded phrase.
       // Keep the rests, downbeat and one-bar hold independent of note length.
       if (this.quarterNotes) {
         for (const {note} of opening.arpeggio) if (!note.introHold) note.duration=beat;
       }
+      if (this.vocalOpening) ninthSeventhOpening(this);
       // Keep a single release per pitch. Let different vowels ring
       // together, clearing the chord at the verse or on a rearticulation.
       if (this.vocalReleases) {
         for (const [i,{offset,note}] of opening.arpeggio.entries()) {
           if (note.introHold) continue;
-          const next=opening.arpeggio.slice(i+1).find(a=>a.note.freq===note.freq);
+          // The ninth clears as the seventh enters, even when they are
+          // voiced in different octaves. Extra sustain borrows from the
+          // release without moving the next attack or the verse.
+          const next=this.vocalOpening && i===1 ? opening.arpeggio[5] :
+            opening.arpeggio.slice(i+1).find(a=>a.note.freq===note.freq);
           note.introRelease=Math.min(14*beat,(next?.offset ?? opening.span)-offset-note.duration);
+          if (this.vocalOpening && [0,3,5].includes(i)) {
+            const extra=this.vocalOpening==='sustained' ? 2*beat : beat;
+            note.duration+=extra;
+            note.introRelease-=extra;
+          }
         }
       }
       if (this.arrangement==='layered-ah') splitAhLine(this);
@@ -5437,6 +5484,7 @@
         ...(this.sevenNoteIntro ? {sevenNoteIntro:true} : {}),
         ...(this.quarterNotes ? {quarterNotes:true} : {}),
         ...(this.vocalReleases ? {vocalReleases:true} : {}),
+        ...(this.vocalOpening ? {vocalOpening:this.vocalOpening} : {}),
         ...(this.ringFinalHat ? {ringFinalHat:true} : {}),
         ...(this.openFinalHats ? {openFinalHats:true} : {})};
     }
@@ -5624,14 +5672,14 @@
           if (n.introHold!==undefined && (!introHold || ![73,75,77,79].includes(arrangementVersion) ||
               !n.legato || Math.abs(n.duration-240/n.bpm)>1e-6)) fail();
           if (n.introRelease!==undefined) {
-            // A recorded-voice score can also hold a half note inside the
-            // same opening window. Ordinary Play writes quarters.
-            const half=arrangementVersion===79 && Math.abs(n.duration-120/n.bpm)<1e-6;
+            const beats=Math.round(n.duration*n.bpm/60);
             if (introHold || !n.legato || arpCount>=6 || ![75,77,79].includes(arrangementVersion) ||
-                (!half && Math.abs(n.duration-60/n.bpm)>1e-6) ||
-                !number(n.introRelease,.1,(half?13:14)*60/n.bpm+1e-6)) fail();
+                !number(beats,1,arrangementVersion===79 ? 3 : 1) ||
+                Math.abs(n.duration-beats*60/n.bpm)>1e-6 ||
+                !number(n.introRelease,.1,(15-beats)*60/n.bpm+1e-6)) fail();
           }
           const maxLength=introHold ? 240/110+1e-6 :
+            n.introRelease!==undefined && arrangementVersion===79 ? 180/110+1e-6 :
             [74,76,78,80].includes(arrangementVersion) && n.legato ? 5.5 : 1.25;
           if (e.performer!=='arpeggio' || e.notes.length!==1 || ++arpCount>400 ||
               e.time-lastArp < (cathedral ? .10 : .20) || !number(n.freq,165,570) ||

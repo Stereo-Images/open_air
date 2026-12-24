@@ -261,7 +261,7 @@ test('Short vocal releases carry real vowel audio past the quarter and fade befo
   }
 });
 
-test('a recorded half note sustains the vowel within the same release window',()=>{
+test('recorded opening notes sustain more vowel within the same release window',()=>{
   const h=modularAudioHarness();
   function render(duration) {
     const channels=[];
@@ -273,7 +273,9 @@ test('a recorded half note sustains the vowel within the same release window',()
       ch.subarray(a*24000,b*24000).reduce((p,v)=>p+v*v,0),0);
     return energy(.5,.9)/energy(0,.12);
   }
-  assert.ok(render(1)>1.25*render(.5));
+  const half=render(1);
+  assert.ok(half>1.25*render(.5));
+  assert.ok(render(1.5)>1.5*half);
 });
 
 test('only the new snare excites the short bright room, with a quieter tail on pickups', async () => {

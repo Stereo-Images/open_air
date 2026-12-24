@@ -1,6 +1,6 @@
 /* Compose away from the live coordinator and audio/UI threads. */
 "use strict";
-importScripts("modular-core.js?v=air-101");
+importScripts("modular-core.js?v=air-102");
 self.onmessage = ({ data }) => {
   try {
     // Historical handoffs reserve a closing minute; blocks reserve the final room tail.
@@ -58,6 +58,7 @@ self.onmessage = ({ data }) => {
       snareFreeTurn:data.snareFreeTurn === true,
       ...(arrival ? {openFinalHats:data.openFinalHats === true, sevenNoteIntro:data.sevenNoteIntro === true,
         quarterNotes:data.quarterNotes === true, vocalReleases:data.vocalReleases === true,
+        vocalOpening:data.vocalOpening ?? false,
         ringFinalHat:data.ringFinalHat === true} : {}),
       durationLimit: legacy ? 1740 : 1770 });
     for (const player of data.players) {
