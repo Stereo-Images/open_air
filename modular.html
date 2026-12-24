@@ -2,6 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script>
+    // Preserve named studios and drummer invitations, including older bookmarks.
+    const params = new URLSearchParams(location.search);
+    if (!params.has("room") && params.get("role") !== "drummer")
+      location.replace("./" + location.search + location.hash);
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Open Air — Player</title>
   <meta name="description" content="A generative electronic quintet by Aaron Koppel. Bells, organ, bass, voice and drums play ambient techno with microhouse flourishes." />
@@ -106,13 +112,13 @@
       </div>
     </details>
     <p class="modular-help revisit-help">Use the same desktop browser for every window. One player can start alone. Add windows for organ and automatic bass. Up to eight players share the melodic parts. Use <strong>Voice</strong> to solo or mute the sung arpeggio. Choose <strong>Add drummer</strong> for kick, hi-hats and snare. <strong>Stop</strong> ends the whole performance.</p>
-    <nav class="modular-nav" aria-label="Player navigation"><a id="openPage" href="index.html">Open Air home</a></nav>
+    <nav class="modular-nav" aria-label="Player navigation"><a id="openPage" href="index.html">Open Air home</a> · <a href="./">Five players</a></nav>
     <div id="playerStatus" class="sr-only" aria-live="polite"></div>
     <footer id="credits"><div>By Aaron Koppel</div><div>Stereo Images, 2026</div></footer>
   </main>
   <script src="modular-core.js?v=air-102"></script>
   <script src="recorded-ah.js?v=air-102"></script>
-  <script src="player.js?v=air-100"></script>
+  <script src="player.js?v=air-103"></script>
   <script src="modular-ui.js?v=air-102"></script>
 </body>
 </html>

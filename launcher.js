@@ -1,7 +1,14 @@
 /* Open one independent player per click; the launcher stays available. */
 (() => {
   "use strict";
-  const roomParam = new URLSearchParams(location.search).get("room") || "open";
+  const params = new URLSearchParams(location.search);
+  if (!params.has("room")) return;
+  const launcher = document.getElementById("roomLauncher");
+  document.getElementById("skin").href = "style.css?v=air-99";
+  document.body.className = "launcher";
+  delete document.body.dataset.modular;
+  document.getElementById("quintet").replaceWith(launcher.content);
+  const roomParam = params.get("room") || "open";
   const room = /^[a-zA-Z0-9_-]{1,40}$/.test(roomParam) ? roomParam : "open";
   const playerUrl = new URL("modular.html", location.href);
   playerUrl.searchParams.set("room", room);

@@ -56,9 +56,65 @@ test('the solo Open player keeps its identity and links to Open Air', async ({pa
   await expect(page.locator('#playerTitle')).toHaveText('Open');
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /open-solo-preview\.png$/);
   await page.getByRole('link', {name: 'Open Air', exact: true}).click();
-  await expect(page).toHaveTitle('Open Air — Player');
+  await expect(page).toHaveTitle('Open Air');
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /social-preview\.png\?v=air$/);
-  await expect(page.locator('#arrangement')).toHaveValue('recorded-ah');
+  await expect(page.locator('#which')).toContainText('Bright · Short');
+  expect(await page.evaluate(() => modularProbe.contexts.length)).toBe(0);
+});
+
+test('the quintet starts once, shares instrument controls and saves the playing take', async ({ page }) => {
+  await page.goto('/?take=42');
+  await expect(page.locator('#which')).toHaveText('Bright · Short · 42');
+  await expect(page.locator('#parts h2')).toHaveText(['Bell', 'Organ', 'Bass', 'Voice', 'Drums']);
+  await expect(page.getByRole('button', { name: /^Download stem for / })).toHaveCount(5);
+  expect(await page.evaluate(() => modularProbe.contexts.length)).toBe(0);
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Open Voice window' }).click();
+  const voice = await popup;
+  await expect(voice.getByRole('heading')).toHaveText('Voice');
+  await voice.getByRole('button', { name: 'Solo Voice' }).click();
+  await expect(page.getByRole('button', { name: 'Solo Voice' })).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#listen').click();
+  await expect(page.locator('#listen')).toHaveText('Stop');
+  await page.getByRole('button', { name: 'Mute Voice' }).click();
+  await expect(voice.getByRole('button', { name: 'Mute Voice' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(voice.getByRole('button', { name: 'Solo Voice' })).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => modularProbe.contexts.length)).toBe(1);
+  const pending = page.waitForEvent('download');
+  await page.locator('#save').click();
+  const download = await pending;
+  const path = await download.path();
+  const score = validateScore(JSON.parse(await fs.readFile(path, 'utf8')));
+  expect([score.seed, score.version, score.events.length]).toEqual([42, 79, 589]);
+  await page.locator('#listen').click();
+  await expect(page.locator('#listen')).toHaveText('Replay');
+  await page.locator('#again').click();
+  await expect(page.locator('#listen')).toHaveText('Stop');
+  await expect(page.locator('#which')).not.toHaveText('Bright · Short · 42');
+  await expect(voice.locator('#take')).toHaveText(await page.locator('#which').innerText());
+  await page.locator('#scoreFile').setInputFiles(path);
+  await expect(page.locator('#which')).toHaveText('Bright · Short · 42');
+  await expect(page.locator('#listen')).toHaveText('Play');
+  await voice.close();
+  await expect(page.getByRole('button', { name: 'Open Voice window' })).toBeVisible();
+  expect(await page.evaluate(() => modularProbe.errors)).toEqual([]);
+});
+
+test('the quintet works with pop-ups blocked and no SharedWorker on a narrow screen', async ({ page }) => {
+  await page.addInitScript(() => { window.open = () => null; delete window.SharedWorker; });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/');
+  await expect(page.getByRole('group', { name: 'Character' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Duration' })).toBeVisible();
+  await page.getByRole('button', { name: 'Bittersweet' }).click();
+  await page.getByRole('button', { name: /Long/ }).click();
+  await expect(page.locator('#which')).toContainText('Bittersweet · Long');
+  await page.getByRole('button', { name: 'Open Bass window' }).click();
+  await expect(page.locator('#feedback')).toContainText('Window blocked');
+  await page.getByRole('button', { name: 'Solo Bass' }).click();
+  await expect(page.getByRole('button', { name: 'Solo Bass' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Download stem for Bass' })).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   expect(await page.evaluate(() => modularProbe.contexts.length)).toBe(0);
 });
 
@@ -217,7 +273,7 @@ test('a blocked Open Air pop-up keeps the launcher and offers a working player l
 
 test('the Open Air launcher fits a narrow screen and supports keyboard launching', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/');
+  await page.goto('/?room=keyboard');
   await page.keyboard.press('Tab');
   const launch = page.getByRole('button', { name: 'Open Air', exact: true });
   await expect(launch).toBeFocused();
@@ -478,7 +534,7 @@ test('room names isolate ensembles and blocked popups offer a usable link', asyn
 test('unsupported browsers fail clearly; malformed scores stay silent; narrow layout fits', async ({ page }) => {
   await page.addInitScript(() => { delete window.SharedWorker; });
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto('/modular.html');
+  await page.goto('/modular.html?room=unsupported');
   await expect(page.locator('#windowStatus')).toContainText('supported desktop browser');
   await expect(page.locator('#modularPlay')).toBeDisabled();
   expect(await page.locator('#arrangement').evaluate(select =>

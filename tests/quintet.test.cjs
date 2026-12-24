@@ -1,0 +1,63 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+const { fresh, fromLink, fromScore } = require('../quintet.js');
+const core = require('../modular-core.js');
+
+test('the ordinary Bright Short draw, the listening link and the saved C take match', () => {
+  const draws = [42, 81, 217, 353, 489, 91];
+  const take = fresh('Bright', 'short', undefined, () => draws.shift());
+  assert.equal(draws.length, 0);
+  assert.deepEqual(take, fromLink('?take=42'));
+  assert.deepEqual(fromLink(take.search), take);
+  const { score } = take;
+  assert.equal(score.events.length, 589);
+  assert.equal(score.version, 79);
+  assert.equal(score.drumMix, 2);
+  // Pin every event in the approved Short, including the opening and final open hat.
+  assert.equal(createHash('sha256').update(JSON.stringify(score)).digest('hex'),
+    'c92d56fe888ee5e7ab7b252fbf89f2c57a0dbe2bae09d0415238fa7c7284c136');
+  const kick = score.events.find(e => e.notes[0].kind === 'kick');
+  const voice = score.events.filter(e => e.time < kick.time && e.notes[0].kind === 'arpeggio');
+  assert.equal(voice.length, 7);
+  assert.ok(Math.abs(kick.time - 18.067768595) < 1e-8);
+  const loaded = fromScore(JSON.parse(JSON.stringify(score)));
+  assert.equal(loaded.character, 'Bright');
+  assert.equal(loaded.duration, 'short');
+  assert.deepEqual(loaded.score, score);
+});
+
+test('all six choices use ordinary harmonic routes, preserve the roster and draw another take', () => {
+  const examples = [
+    ['Bright', 'Luminous', 42, 1077],
+    ['Cool', 'Cool Dorian', 75, 287],
+    ['Bittersweet', 'Borrowed light', 47, 381]
+  ];
+  for (const [character, route, short, long] of examples) {
+    for (const [duration, seed] of [['short', short], ['long', long]]) {
+      const Planner = duration === 'short' ? core.ArrivalStudyEnsemble : core.ConnectedStudyEnsemble;
+      const reference = fromLink('?take=' + seed + '&duration=' + duration);
+      assert.equal(reference.character, character);
+      assert.equal(reference.score.version, duration === 'short' ? 79 : 80);
+      const rng = core.random(seed);
+      let first = true;
+      const next = fresh(character, duration, seed, () => {
+        if (first) { first = false; return seed; }
+        return Math.floor(rng() * 4294967296);
+      });
+      assert.notEqual(next.score.seed, seed);
+      assert.equal(next.duration, duration);
+      assert.equal(next.character, character);
+      assert.equal(new Planner({ seed: next.score.seed, now: 0, tone: 121, arrangement: 'recorded-ah' }).route.name, route);
+      assert.deepEqual(fromLink(next.search), next);
+      assert.deepEqual(core.validateScore(next.score), next.score);
+    }
+  }
+});
+
+test('malformed take links and unsupported imports never silently change the composition', () => {
+  assert.equal(fromLink(''), null);
+  for (const link of ['?take=', '?take=-1', '?take=4294967296', '?take=1.2', '?take=1.2.3.4.5.6.7'])
+    assert.throws(() => fromLink(link), /Invalid take/);
+  assert.throws(() => fromScore({ version: 99 }));
+});

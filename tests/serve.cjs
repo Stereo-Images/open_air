@@ -6,7 +6,8 @@ const root = path.resolve(__dirname, '..');
 const files = new Map([
   ['/index.html', 'text/html'], ['/player.html', 'text/html'],
   ['/recorded-ah.js', 'text/javascript'],
-  ['/launcher.js', 'text/javascript'],
+  ['/launcher.js', 'text/javascript'], ['/quintet.css', 'text/css'],
+  ['/quintet.js', 'text/javascript'], ['/quintet-ui.js', 'text/javascript'],
   ['/favicon.svg', 'image/svg+xml'],
   ['/player.js', 'text/javascript'], ['/wav-worker.js', 'text/javascript'], ['/style.css', 'text/css'],
   ['/modular.html', 'text/html'], ['/modular-core.js', 'text/javascript'],

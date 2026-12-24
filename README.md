@@ -2,9 +2,9 @@
 
 *Aaron Koppel / Stereo Images · v0.1.0*
 
-**[Play Open Air](https://stereo-images.github.io/open_modular/)** · For desktop listening
+**[Play Open Air](https://stereo-images.github.io/open_modular/)** · [Bright · Short 42](https://stereo-images.github.io/open_modular/?take=42) · [Studio](https://stereo-images.github.io/open_modular/modular.html?room=open)
 
-Open Air is a generative electronic quintet for bells, organ, bass, voice and drums. It plays ambient techno with microhouse flourishes. Each press of **Play** generates a new performance.
+Open Air is a generative electronic quintet for bells, organ, bass, voice and drums. It plays ambient techno with microhouse flourishes. The browser writes and plays the music locally with the Web Audio API. The sung line uses short waveform cycles from Aaron Koppel’s voice.
 
 The title recalls the open window of [*Open*](https://github.com/Stereo-Images/open), the breath behind the sung notes and Bach’s *Air*, an inspiration for the moving line over held chords.
 
@@ -12,28 +12,53 @@ In **Short**, a bell marks the first chord. A wordless voice sings three notes a
 
 ## Listening
 
-1. On a desktop, click **Open Air** once to open a player. You can start with one window.
-2. For the full quintet, open **four melodic windows** in the same browser, then click **Add drummer** once. You can add windows from the launcher or with **Add a window** in a player.
-3. Choose **Short** (about 2–3 minutes) or **Long** (about 10–15 minutes) in each melodic window. Set the root tone and arrangement in the window where you will press **Play**. The default is **Recorded ah + dotted delay**.
-4. Press **Play** once. Keep that window open while listening. The drummer has a separate level control. **Stop** in any window ends the performance.
+Choose **Character** and **Duration**, then press **Play**. One click starts the whole quintet. The home page prepares a fresh Bright Short performance each time you visit. Sound starts only when you press a playback button.
 
-Four melodic players cover a lead bell and up to three organ notes. The engine adds the bass and the vocal line. A separate drummer plays kick, hi-hats and snare. The browser makes the music locally with the Web Audio API. The default voice uses short waveform cycles from Aaron Koppel’s singing.
+| Character | Harmonic route |
+| --- | --- |
+| Bright | Luminous |
+| Cool | Cool Dorian |
+| Bittersweet | Borrowed light |
 
-Up to eight melodic windows can join. Extra players take turns. Closing a supporting window removes future entries while its scheduled sounds finish. Only the window where you pressed **Play** sends audio to the speakers.
+**Short** lasts about 2–3 minutes. **Long** lasts about 10–15 minutes. Both use **Recorded ah + dotted delay** at a root tone of 121 Hz. Short has one half-time chorus. Long changes the pulse gradually.
 
-Use the same desktop browser, profile, and site for all windows. Root tuning is **110–200 Hz**, default **121 Hz**. Use `?room=name` for a separate ensemble on the same computer. New windows inherit the starting player's Short or Long choice, but individual finite voices retain their own end times. Save the score and reopen all windows after updating.
+- **Stop** and **Replay** keep the same performance.
+- **Another take** starts a new performance with the same character and duration. Changing either setting prepares a new take and waits for Play.
+- **Link to this take** contains the ensemble seed, the four melodic seeds, the drummer seed and the duration. Copy the link to share a take. For a permanent copy of its notes, use **Save score**. **Load score** opens a recorded ah score (Short 79 or Long 80) without starting playback. The studio also opens older formats.
 
-## Live mix
+### Five players & stems
 
-Every window shows the same players. **Here** marks this window. To hear one organ note, look for **Organ** and its frequency, then press **Solo** on that row. Solo more rows to hear them together. **Mute** takes a player out of the mix. Press the selected button again to undo it. Selecting Solo or Mute replaces the other setting on that row.
+The main window is **Bell**. Each other player can open in its own window. All five share one clock and audio output in Bell. Keep that window open. If pop-ups are blocked, all controls still work on the main page.
 
-The controls follow the player when it takes a different part. Bass has a separate row when two or more melodic windows are open. The drummer's row controls the entire kit and its echoes, preserving the level set in the drummer window. A soloed player can be resting.
+| Player | What its stem contains |
+| --- | --- |
+| Bell | The lead bell line |
+| Organ | All organ notes together |
+| Bass | The low part with the kick’s gentle gain reduction |
+| Voice | The sung line, its dotted delay and early reflections |
+| Drums | Kick, hats and snare with drum bus processing, hat echoes and snare ambience |
 
-**Reset mix** clears every solo and mute. **Stop** also clears them. You can set up a mix before pressing Play or change it during playback. The music keeps going underneath. These controls affect live listening only. Scores, loaded performances and WAV exports keep all parts and the recorded drummer level.
+**Solo** one or more parts, or **Mute** any player. Press again to clear a choice. The mix follows each instrument through rests and chord changes. Opening or closing a window normally leaves playback alone. Select **Play only instruments with open windows** to hear Bell plus whichever other players have windows open. The controls change monitoring only. A shared reverb tail can still ring after muting a part.
 
-Changes fade over 20 ms. Muting a pitched player fades its direct sound and stops it feeding the shared room. Existing reverb decays naturally. Soloing only the drums or muting every pitched part also fades out the room return.
+Use **Download stem** on a row or in its window. Each WAV is stereo **44.1 kHz, 24-bit PCM** at the original level, with the same start and end frame. Leading rests and the full room tail are retained. Renders are local, one file at a time. Long exports can take several minutes and substantial memory. A save link remains available if your browser blocks automatic downloads.
 
-## Arrangements
+For a remix, import the five stems and **Shared room WAV** at the same start time, at unity gain with the stereo balance centered. The room is the shared wet return. Leave it out to use your own reverb. Keep **Full mix WAV** muted except when comparing. Separate Web Audio renders can differ slightly in rounding and processing.
+
+### Reproducing Bright · Short 42
+
+[Open the performance](https://stereo-images.github.io/open_modular/?take=42) and press **Play**. The compact link uses the audition roster (81, 217, 353, 489 and drummer 91 at full level). The standard Short planner draws Luminous for seed 42. Its default ninth–seventh opening has seven vocal entries before the first kick at 18.068 seconds. There are 589 events, including the kit controls. No audio file, custom notes or special arrangement are loaded.
+
+Character selects among the ordinary planner’s harmonic routes. Four internal melodic streams supply the bell and organ voicing, with the bass and voice following the harmony. The same planner runs for linked and fresh takes. Choosing Bright and Short gives access to this music, but a new draw usually has different seeds. The ensemble number alone does not capture the entire group.
+
+## Studio and named rooms
+
+The [studio](https://stereo-images.github.io/open_modular/modular.html?room=open) keeps the earlier independent-window player for changing the root, trying other arrangements, joining a performance and opening older scores. Use [the room launcher](https://stereo-images.github.io/open_modular/?room=open) to open several studio windows, or use **Add a window** and **Add drummer** from a player. Use the same desktop browser, profile and site. Set `?room=name` for a separate ensemble on the same computer.
+
+The studio can start with one window. For the full group use four melodic windows and one drummer. Up to eight melodic windows can join and take turns. Choose Short or Long per player. The window where you press **Play** sets the arrangement and root (110–200 Hz, default 121 Hz), and sends the audio to the speakers. Closing a supporting window removes future entries while its scheduled sounds finish. **Stop** ends the group.
+
+In the studio, Solo and Mute follow an individual player through changes of role. To hear one organ note, find **Organ** and its frequency and press **Solo** on that row. **Reset mix** and **Stop** clear the studio’s monitor choices. Use the main quintet page to control the complete organ part or download stems.
+
+## Studio arrangements
 
 The window where you press **Play** sets the arrangement for the room. The number in a saved score tells the player how to reproduce the arrangement.
 
@@ -202,13 +227,13 @@ Formats 59–61, 67–71 and 73–80 use a fixed 4.2 kHz low-pass on the 25-seco
 
 Dry hats retain the slow 40–80 second drift around 10 kHz with Q 0.65.
 
-## Keeping a performance
+## Keeping a studio performance
 
 Expand **Keep a performance** in a player to save the captured ensemble score, load a score, replay it, or export WAV. Full-performance generation uses the participating group and its drummer level, or the last group when stopped. Keep the **JSON** to preserve live membership and level changes. New score and WAV filenames start with `open-air-`. The internal score identifier remains `open-modular` so older files still load.
 
-Exports are **44.1 kHz, 16-bit stereo WAV**. Rendering retains the complete room, trimming only final padding below −80 dBFS with at least two seconds beyond the dry notes and the last above-threshold sample. Interior gaps are never trimmed. Supported browsers schedule long exports in small batches and release finished voices. Browsers without offline suspension schedule the score upfront; long exports still require substantial memory.
+Studio exports are **44.1 kHz, 16-bit stereo WAV**. The quintet page uses full-length 24-bit WAVs for stems and the reference mix. The studio retains the complete room, trimming only final padding below −80 dBFS with at least two seconds beyond the dry notes and the last above-threshold sample. Interior gaps are never trimmed. Supported browsers schedule long exports in small batches and release finished voices. Browsers without offline suspension schedule the score upfront; long exports still require substantial memory.
 
-The vocal and cathedral saw exports pad the end of the fade to a 128-frame audio block, adding at most 127 silent frames. This keeps small variations in the reverb threshold from changing the file length on most replays.
+In the studio, vocal and cathedral saw exports pad the end of the fade to a 128-frame audio block, adding at most 127 silent frames. This keeps small variations in the reverb threshold from changing the file length on most replays.
 
 Saved formats **1–18, 22–61, 67–71 and 73–78** retain their historical planners and rendering, including the later four-bell experiments. [Format-38 notes](docs/harmonic-variation.md) and [format-39/40 notes](docs/dub-refinements.md) document those earlier experiments. The separate solo player retains its sound and generator.
 

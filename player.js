@@ -511,6 +511,67 @@
   }
 
   const spatialStates = new WeakMap();
+  const instrumentNames = ['bell', 'organ', 'bass', 'voice', 'drums'];
+  const stemBuses = new WeakMap();
+
+  function instrumentFor(kind) {
+    if (kind === 'arpeggio' || kind === 'vowel') return 'voice';
+    if (kind === 'bell' || kind === 'organ' || kind === 'bass') return kind;
+    return 'drums';
+  }
+
+  // Render the full score, even for a single stem. In particular, the kick
+  // still drives the bass sidechain and the room gets every original send.
+  function exportBuses(ctx, part, master, send, own) {
+    const silent = own(ctx.createGain());
+    silent.gain.value = 0;
+    silent.connect(master);
+    const channels = new Map();
+    for (const name of instrumentNames) channels.set(name, {
+      dry: part === name ? master : silent,
+      wet: part === 'room' ? send : silent
+    });
+    stemBuses.set(ctx, channels);
+  }
+
+  // Original level, interleaved stereo PCM. Encode in chunks so a Long
+  // performance never needs a second contiguous full-length audio buffer.
+  function stereo24(source) {
+    const header = new ArrayBuffer(44), view = new DataView(header);
+    const tag = (at, text) => {
+      for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i));
+    };
+    const bytes = source.length * 6;
+    tag(0, 'RIFF');
+    view.setUint32(4, 36 + bytes, true);
+    tag(8, 'WAVE');
+    tag(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 2, true);
+    view.setUint32(24, source.sampleRate, true);
+    view.setUint32(28, source.sampleRate * 6, true);
+    view.setUint16(32, 6, true);
+    view.setUint16(34, 24, true);
+    tag(36, 'data');
+    view.setUint32(40, bytes, true);
+    const chunks = [header], channels = [source.getChannelData(0), source.getChannelData(1)];
+    for (let i = 0; i < source.length; i += 65536) {
+      const end = Math.min(i + 65536, source.length);
+      const pcm = new Uint8Array((end - i) * 6);
+      let pos = 0;
+      for (let n = i; n < end; n++) {
+        for (let ch = 0; ch < 2; ch++) {
+          const sample = Math.min(8388607, Math.max(-8388608, Math.round(channels[ch][n] * 8388608)));
+          pcm[pos++] = sample;
+          pcm[pos++] = sample >> 8;
+          pcm[pos++] = sample >> 16;
+        }
+      }
+      chunks.push(new Blob([pcm]));
+    }
+    return new Blob(chunks, { type: 'audio/wav' });
+  }
   function initializeNoteDrift(ctx, seed, drumMix) {
     const state = { random: mulberry32((seed ^ 0x57E2E0) >>> 0), nodes: [] };
     spatialStates.set(ctx, state);
@@ -2361,13 +2422,19 @@
     }
   }
 
-  function renderGroup(ctx, master, wetSend, group, origin) {
+  function renderGroup(ctx, defaultMaster, defaultSend, group, origin) {
+    // Named rooms already route by member in renderLive. Only the quintet
+    // monitor and its offline stems route individual notes by instrument.
+    const channels = ctx === audioContext ? bus?.instrumentChannels : stemBuses.get(ctx);
     if(group.spectralMotion){
       const bank=spatialStates.get(ctx).referenceRoom;
       bank.until=Math.max(bank.until,...group.notes.map(n=>origin+n.time+n.duration+window.OpenModular.TAIL));
       automateRoomMotion(bank,group.spectralMotion,origin+group.time);
     }
     for (const note of group.notes) {
+      const channel = channels?.get(instrumentFor(note.kind));
+      const master = channel?.dry ?? defaultMaster;
+      const wetSend = channel?.wet ?? defaultSend;
       const time = origin + note.time;
       if(note.motion&&spatialStates.get(ctx).dubRoom)for(const bank of spatialStates.get(ctx).dubRoom.banks.values())
         automateRoomMotion(bank,note.motion,time);
@@ -2395,7 +2462,8 @@
           direct.connect(master); blend.connect(wetSend);
           scheduleModularOrgan(ctx,direct,blend,note,time);
           registerVoice(ctx,[direct,blend],time+note.duration);
-          scheduleVowel(ctx,master,wetSend,{...note,...note.vowel,
+          const voice = channels?.get('voice');
+          scheduleVowel(ctx, voice?.dry ?? master, voice?.wet ?? wetSend, {...note,...note.vowel,
             volume:note.volume*(hint?.36:.88),pan:note.pan*.7},time);
         } else scheduleModularOrgan(ctx, master, wetSend, note, time);
       } else if (note.kind === "granular") {
@@ -2641,6 +2709,8 @@
       highpassOutput(offlineCtx, offlineReverbLP, sessionSnapshot.highpass ? (sessionSnapshot.version >= 34 ? 180 : 40) : 0, own).connect(offlineReturn);
       offlineReturn.connect(masterInput);
       automateMix(offlineMaster, offlineSend, 0, sessionSnapshot.density);
+      if (sessionSnapshot.part && sessionSnapshot.part !== 'mix')
+        exportBuses(offlineCtx, sessionSnapshot.part, masterInput, offlineSend, own);
       if (sessionSnapshot.modular && sessionSnapshot.version >= 25 && typeof offlineCtx.suspend === "function" && typeof offlineCtx.resume === "function") {
         // Keep a bounded amount of future sound in the graph, retaining one
         // continuous room and modulation clock throughout a long render.
@@ -2662,19 +2732,22 @@
               for (const node of voice.nodes) { node.disconnect(); nodes.delete(node); }
             offlineVoices.set(offlineCtx, voices.filter(v => v.releaseAt >= offlineCtx.currentTime));
             scheduleUntil(boundary + lookaheadSeconds);
-            exportStatus(`Rendering WAV · ${Math.floor(100 * boundary / exportDuration)}%`);
+            const percent = Math.floor(100 * boundary / exportDuration);
+            if (sessionSnapshot.part) sessionSnapshot.progress?.(percent);
+            else exportStatus(`Rendering WAV · ${percent}%`);
             return offlineCtx.resume();
           }).catch(error => {
             if (offlineVoices.has(offlineCtx)) rejectRendering(error);
           });
         }
       } else for (const group of sessionSnapshot.groups) renderGroup(offlineCtx, masterInput, offlineSend, group, 0);
-      exportStatus("Rendering WAV");
+      if (!sessionSnapshot.part) exportStatus("Rendering WAV");
       const rendering = offlineCtx.startRendering();
       renderedBuffer = await (renderingFailure ? Promise.race([rendering, renderingFailure]) : rendering);
     } finally {
       offlineVoices.delete(offlineCtx);
       offlineNodes.delete(offlineCtx);
+      stemBuses.delete(offlineCtx);
       try { offlineResonators?.dispose(); } catch {}
       try { disposeNoteDrift(offlineCtx); } catch {}
       for (const node of nodes) {
@@ -2686,6 +2759,8 @@
       if (offlineReverb) { try { offlineReverb.buffer = null; } catch {} }
     }
     if (disposed) return;
+    // Never trim individual parts. All files end on the same room-tail frame.
+    if (sessionSnapshot.part) return stereo24(renderedBuffer);
     exportStatus("Encoding WAV");
     let encodedBuffer = renderedBuffer;
     if (sessionSnapshot.modular && sessionSnapshot.version >= 16) {
@@ -2993,10 +3068,11 @@
       }
       param.linearRampToValueAtTime(target, now + 0.02);
     }
-    // Monitor the live ensemble only. Route held, queued and future notes
+    // Monitor the room or quintet. Route held, queued and future notes
     // through the same gains, including organ air and the whole drum delay.
     function setMix(rows) {
-      if (!bus || !isPlaying || sessionSnapshot) return;
+      if (!bus || (!isPlaying && !isEndingNaturally)) return;
+      if (sessionSnapshot && !bus.instrumentChannels) return;
       const now = audioContext.currentTime;
       const channels = bus.channels ??= new Map();
       const solo = rows.some(row => row.mode === 'solo');
@@ -3079,7 +3155,7 @@
         renderLive(audioContext, bus, event, planEvent(event, 0), origin);
         return true;
       },
-      async replay(input) {
+      async replay(input, mix) {
         const performance = scorePerformance(input);
         if (!await start(performance.seed, performance.version, performance.drumMix)) return false;
         const request = startRequest, granular = hasGranular(performance.groups);
@@ -3088,6 +3164,10 @@
           if (request !== startRequest || disposed || !isPlaying) return false;
         }
         sessionSnapshot = performance;
+        if (mix) {
+          bus.instrumentChannels = bus.channels = new Map();
+          setMix(mix);
+        }
         liveCursor = 0;
         liveTimeShift = 0;
         liveNextGroup = nextLiveGroup();
@@ -3095,6 +3175,15 @@
         timerInterval = setInterval(scheduler, SCHEDULER_INTERVAL_MS);
         scheduler();
         return true;
+      },
+      async printPart(input, part, progress) {
+        if (isExporting) throw Error("A WAV is already rendering in this window.");
+        if (![...instrumentNames, 'room', 'mix'].includes(part)) throw Error("Unknown part.");
+        const performance = scorePerformance(input);
+        if (![79, 80].includes(performance.version)) throw Error("Choose a recorded ah score.");
+        isExporting = true;
+        try { return await renderWavSession({ ...performance, part, progress }); }
+        finally { isExporting = false; }
       },
       async export(input) {
         if (isExporting) throw Error("A WAV is already rendering in this window.");

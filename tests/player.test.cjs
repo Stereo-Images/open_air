@@ -2874,3 +2874,60 @@ for (const voice of ['organ','saw','cathedral','cathedral legato','spectral','sp
   audio.stop();live.advance(.2);
   assert.equal(live.api.state().nodes,0);
 });
+
+test('quintet monitor isolates the five instruments on a single replay clock', async () => {
+  const { score } = require('../quintet.js').fromLink('?take=42');
+  const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
+  const roles = ['bell', 'organ', 'bass', 'voice', 'drums'];
+  const mix = solo => roles.map(id => ({ id, kind: id, audible: !solo || id === solo, mode: id === solo ? 'solo' : null }));
+  assert.ok(await audio.replay(score, mix('voice')));
+  const { bus } = h.api.state();
+  assert.deepEqual([...bus.channels.keys()], roles);
+  h.advance(20);
+  assert.equal(h.contexts.length, 1);
+  for (const [id, channel] of bus.channels) {
+    assert.equal(channel.audible, id === 'voice');
+    assert.ok(h.contexts[0].nodes.some(n => n.connections.includes(channel.dry)), id);
+    if (id !== 'drums') assert.ok(h.contexts[0].nodes.some(n => n.connections.includes(channel.wet)), id);
+  }
+  audio.setMix(mix('drums'));
+  assert.equal(bus.roomOn, false);
+  assert.equal(bus.channels.get('voice').audible, false);
+  audio.setMix(mix());
+  assert.ok([...bus.channels.values()].every(c => c.audible));
+  audio.stop();
+  assert.ok(await audio.replay(score));
+  audio.setMix(mix('organ'));
+  assert.equal(h.api.state().bus.channels, undefined, 'historical score playback ignores live room controls');
+  audio.stop();
+});
+
+test('stem exports share one time range, preserve stereo sample levels and never trim rests', async () => {
+  const { score } = require('../quintet.js').fromLink('?take=42');
+  const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
+  score.events = score.events.slice(0, 6);
+  await assert.rejects(audio.printPart(score, 'other'), /Unknown part/);
+  let frames;
+  for (const role of ['bell', 'organ', 'bass', 'voice', 'drums', 'room', 'mix']) {
+    const rendering = audio.printPart(score, role);
+    const ctx = h.contexts.at(-1);
+    frames ??= ctx.length;
+    assert.equal(ctx.length, frames);
+    await assert.rejects(audio.printPart(score, role), /already rendering/);
+    // Return a small stereo buffer, including leading and trailing silence.
+    const buffer = ctx.createBuffer(2, 4, 44100);
+    buffer.getChannelData(0).set([0, 0.25, -1, 0]);
+    buffer.getChannelData(1).set([0, -0.125, 1, 0]);
+    ctx.resolve(buffer);
+    const blob = await rendering;
+    assert.equal(blob.type, 'audio/wav');
+    const wav = Buffer.from(await blob.arrayBuffer());
+    assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(wav.readUInt16LE(22), 2);
+    assert.equal(wav.readUInt32LE(24), 44100);
+    assert.equal(wav.readUInt16LE(34), 24);
+    assert.equal(wav.readUInt32LE(40), 24);
+    assert.deepEqual(Array.from({ length: 8 }, (_, i) => wav.readIntLE(44 + 3 * i, 3)),
+      [0, 0, 2097152, -1048576, -8388608, 8388607, 0, 0]);
+  }
+});
