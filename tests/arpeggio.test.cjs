@@ -454,9 +454,20 @@ test('Short sings seven notes and holds a common tone for the last bar before th
   }
 });
 
-test('only the homecoming gets half-time kicks and a beat-three snare before two clear bars',()=>{
+test('Short accepts held two-beat vowels in a recorded opening without extending its release window',()=>{
+  const {score,arps}=run('short','recorded-ah');
+  const event=arps[0], n=event.notes[0], beat=60/n.bpm;
+  const check=(beats,release,version=79)=>core.validateScore({...score,version,
+    events:[{...event,notes:[{...n,duration:beats*beat,introRelease:release*beat}]}]});
+  assert.equal(check(2,13).events[0].notes[0].duration,2*beat);
+  assert.throws(()=>check(2,13.01));
+  assert.throws(()=>check(1.5,2));
+  for (const version of [73,75,77,80]) assert.throws(()=>check(2,2,version));
+});
+
+test('only the homecoming gets half-time kicks, with no snare or pickups before the two clear bars',()=>{
   for (const seed of [42,0,4]) for (const start of [0,1797963467.6328]) {
-    const {e,score}=run('short','arrival',{start,seed,step:.4});
+    const {e,score,recipe}=run('short','arrival',{start,seed,step:.4});
     const select=kind=>score.events.filter(ev=>ev.notes[0].kind===kind);
     const bells=select('bell'), beat=60/e.kitBpm, home=bells.at(-1).time;
     const kicks=select('kick'),snare=select('snare'),hats=select('hat');
@@ -464,8 +475,17 @@ test('only the homecoming gets half-time kicks and a beat-three snare before two
     assert.equal(kicks.length,172);
     assert.ok(kicks.slice(0,160).every((k,i)=>Math.abs(k.time-bells[1].time-i*beat)<1e-5));
     assert.ok(kicks.slice(160).every((k,i)=>Math.abs(k.time-home-i*2*beat)<1e-5));
-    for (let i=0;i<6;i++) {
-      assert.ok(snare.some(s=>Math.abs(s.time-home-(4*i+2)*beat)<1e-5));
+    assert.equal(recipe.snareFreeTurn,true);
+    assert.ok(snare.length>0 && snare.every(s=>s.time<home-1e-5));
+    if (!start) {
+      const prior={...recipe};
+      delete prior.snareFreeTurn;
+      const legacy=offline(prior);
+      const backbeat=ev=>ev.notes[0].kind==='snare' && ev.time>=home-1e-5;
+      assert.equal(legacy.events.filter(backbeat).length,8);
+      const withoutId=({id,...ev})=>ev;
+      assert.deepEqual(score.events.map(withoutId),legacy.events.filter(ev=>!backbeat(ev)).map(withoutId));
+      assert.deepEqual(offline(recipe),score);
     }
     assert.ok(hats.some(h=>h.time>home && h.notes[0].open));
     assert.ok(kicks.at(-1).notes[0].windowGain<.5);

@@ -94,6 +94,22 @@ for (const length of ['short','long']) {
   });
 }
 
+test('Short drops only snare hits inside the sixteen-bar ramp, including seeds with mid-ramp hits',()=>{
+  for (const arrangement of ['original','melody','choir']) {
+    const {recipe,score,e,origin}=study({length:'short',arrangement,seed:0});
+    assert.equal(recipe.snareFreeTurn,true);
+    const prior={...recipe};
+    delete prior.snareFreeTurn;
+    const legacy=offline(prior);
+    const start=e.rhythmShiftAt-origin, end=start+64*60/e.kitBpm;
+    const during=ev=>ev.notes[0].kind==='snare' && ev.time>=start && ev.time<end;
+    assert.ok(legacy.events.some(during));
+    assert.ok(!score.events.some(during));
+    assert.deepEqual(select(score,()=>true),select(legacy,ev=>!during(ev)));
+    assert.deepEqual(offline(recipe),score);
+  }
+});
+
 test('the open-hat score limit is bounded and leaves the earlier formats alone',()=>{
   const {score}=study({length:'short'});
   const kick=score.events.find(e=>e.notes[0].kind==='kick');

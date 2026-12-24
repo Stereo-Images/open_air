@@ -101,6 +101,9 @@
     const {cycles} = registers.reduce((a,b) => distance(a) < distance(b) ? a : b);
     const held = note.legato;
     const release = Math.min(note.duration*.38, held ? .21 : .07);
+    // Let a written half note sustain the vowel for twice as long.
+    // The breath, pitch and final release still follow their own clocks.
+    const vowelDecay = note.introRelease && note.duration > 90/note.bpm ? .476 : .238;
     const speed = 64*note.freq/sr;
     // A centered vowel and two quieter readings of the same pitch. The
     // secondaries move within the cycle, never to a second chord tone.
@@ -141,7 +144,7 @@
         // The last bar before the drums is sung in one breath. Sustain
         // the vowel through the bar, then release into the same room.
         const fall = note.introHold ? .63+.37*Math.exp(-t/.32) :
-          held ? .32+.68*Math.exp(-t/.238) : Math.exp(-t/.082);
+          held ? .32+.68*Math.exp(-t/vowelDecay) : Math.exp(-t/.082);
         const gain = (side ? .32 : 1)*opening*fall*smooth(remaining/release);
         const sample = gain*(vowel/2048+air);
         left[i] += l*sample;

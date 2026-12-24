@@ -398,6 +398,9 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   expect(intro[6].time+intro[6].notes[0].duration).toBeCloseTo(kicks[0].time,5);
   expect(kicks.slice(0,160).every((e,i) => Math.abs(e.time-bells[1].time-i*beat)<1e-5)).toBe(true);
   expect(kicks.slice(160).every((e,i) => Math.abs(e.time-bells.at(-1).time-2*i*beat)<1e-5)).toBe(true);
+  const snares=score.events.filter(e=>e.notes[0].kind==='snare');
+  expect(snares.length).toBeGreaterThan(0);
+  expect(snares.every(e=>e.time<kicks[160].time-1e-5)).toBe(true);
   expect(wav.toString('ascii', 0, 4)).toBe('RIFF');
   expect(wav.toString('ascii', 8, 12)).toBe('WAVE');
   expect(wav.readUInt16LE(22)).toBe(2);

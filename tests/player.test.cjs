@@ -261,6 +261,21 @@ test('Short vocal releases carry real vowel audio past the quarter and fade befo
   }
 });
 
+test('a recorded half note sustains the vowel within the same release window',()=>{
+  const h=modularAudioHarness();
+  function render(duration) {
+    const channels=[];
+    const ctx={createBuffer:(_,size)=>({getChannelData:i=>channels[i]=new Float32Array(size)})};
+    h.sandbox.OpenAirVoice(ctx,{duration,introRelease:3-duration,legato:true,
+      freq:228.42,volume:.015,pan:.05,bpm:120},h.sandbox.OpenModular.random(81));
+    assert.ok(channels.every(ch=>ch.length===72000 && ch.at(-1)===0));
+    const energy=(a,b)=>channels.reduce((total,ch)=>total+
+      ch.subarray(a*24000,b*24000).reduce((p,v)=>p+v*v,0),0);
+    return energy(.5,.9)/energy(0,.12);
+  }
+  assert.ok(render(1)>1.25*render(.5));
+});
+
 test('only the new snare excites the short bright room, with a quieter tail on pickups', async () => {
   const h = modularAudioHarness(), audio=h.sandbox.OpenModularAudio;
   const event = {at:1,seed:42,performer:'d',notes:[{kind:'snare',duration:.14,velocity:.25,

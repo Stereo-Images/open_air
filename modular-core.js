@@ -4452,7 +4452,16 @@
   class OpenHatStudyEnsemble extends SingingStudyEnsemble {
     constructor(options) {
       super(options);
+      this.snareFreeTurn = options.snareFreeTurn !== false;
       if (options.arrangement === 'original') this.arrangement = 'original';
+    }
+    // Omit the snare only after voicing the bar. Hat accents still leave
+    // space on the backbeat and all other seeded hits stay identical.
+    omitTurnSnares(first) {
+      if (!this.snareFreeTurn || !this.form.short) return;
+      for (let i=this.kitPending.length-1; i>=first; i--) {
+        if (this.kitPending[i].notes[0].kind==='snare') this.kitPending.splice(i,1);
+      }
     }
     plan(now) {
       if (this.arrangement === 'original') return PulseStudyEnsemble.prototype.plan.call(this,now);
@@ -4463,6 +4472,7 @@
       super.planDrumBar(w);
       const plan = w.barPlans.at(-1), beat = 60 / w.bpm;
       const short = this.form.short;
+      if (plan.rampBar !== undefined) this.omitTurnSnares(first);
       if (plan.rampBar === 15) {
         const halfway = this.origin + this.studySeconds[short ? 'short' : 'long'] / 2;
         const grid = short ? 1 : 4;
@@ -4523,7 +4533,13 @@
       }
       hits.sort((a,b)=>a.at-b.at||a.id-b.id);
     }
-    exportRecipe() { return {...super.exportRecipe(),planner:'open-hat-study'}; }
+    exportRecipe() {
+      const recipe=super.exportRecipe();
+      // The worker can request the recipe before the first planning tick.
+      const short=this.form?.short ?? recipe.players.every(p=>p.length==='short');
+      return {...recipe,planner:'open-hat-study',
+        ...(this.snareFreeTurn && short ? {snareFreeTurn:true} : {})};
+    }
     snapshot(now) { return {...super.snapshot(now),version:68}; }
   }
 
@@ -5288,7 +5304,9 @@
       };
       if (w.halfTimeAt!==undefined && at>=w.halfTimeAt-1e-5) {
         const index=Math.round((at-w.halfTimeAt)/(4*beat));
+        const first=this.kitPending.length;
         this.planFinalBar(index,beat,add,at,w.bpm);
+        this.omitTurnSnares(first);
         w.barPlans.push({bar,at,kickSteps:[0,2],triplet:false});
         return;
       }
@@ -5397,8 +5415,7 @@
       hit(0,'kick',.42,index===0?.72:.64);
       hit(2,'kick',.42,.45);
       hit(2,'snare',.18,.43);
-      // A light pickup every other bar and open/closed hats keep a
-      // subdivision audible without moving the melody or dotted echoes.
+      // Retain the pickup positions for hat shading and earlier recipes.
       if (index===1 || index===3) hit(1.75,'snare',.11,.19);
       if (this.openFinalHats) {
         const hits = this.kitPending.slice(first);
@@ -5606,9 +5623,14 @@
           const introHold=n.introHold===true;
           if (n.introHold!==undefined && (!introHold || ![73,75,77,79].includes(arrangementVersion) ||
               !n.legato || Math.abs(n.duration-240/n.bpm)>1e-6)) fail();
-          if (n.introRelease!==undefined && (introHold || !n.legato || arpCount>=6 ||
-              ![75,77,79].includes(arrangementVersion) || Math.abs(n.duration-60/n.bpm)>1e-6 ||
-              !number(n.introRelease,.1,14*60/n.bpm+1e-6))) fail();
+          if (n.introRelease!==undefined) {
+            // A recorded-voice score can also hold a half note inside the
+            // same opening window. Ordinary Play writes quarters.
+            const half=arrangementVersion===79 && Math.abs(n.duration-120/n.bpm)<1e-6;
+            if (introHold || !n.legato || arpCount>=6 || ![75,77,79].includes(arrangementVersion) ||
+                (!half && Math.abs(n.duration-60/n.bpm)>1e-6) ||
+                !number(n.introRelease,.1,(half?13:14)*60/n.bpm+1e-6)) fail();
+          }
           const maxLength=introHold ? 240/110+1e-6 :
             [74,76,78,80].includes(arrangementVersion) && n.legato ? 5.5 : 1.25;
           if (e.performer!=='arpeggio' || e.notes.length!==1 || ++arpCount>400 ||
