@@ -112,38 +112,38 @@ test('restored ensemble retains organ air, filtered E1 fundamentals, headroom, a
   expect(errors).toEqual([]);
 });
 
-test('long-tail scores render extended room sound, sustained bells, overlap headroom, and reproducible WAVs', async ({ page }, testInfo) => {
+test('long-tail scores render extended room sound, sustained bells, overlap headroom, and reproducible WAVs', async ({ browser, baseURL, page }, testInfo) => {
   test.setTimeout(180000);
   const score = require('../fixtures/long-room-score.cjs')();
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
   let exportNumber = 0;
   const stages = [];
   const record = stage => {
     const entry = { export: exportNumber, stage, at: new Date().toISOString() };
     stages.push(entry); console.log('Format 8 export', entry);
   };
-  page.on('crash', () => record('page crashed'));
-  await page.exposeFunction('reportExportStage', record);
-  await page.addInitScript(() => {
-    document.addEventListener('DOMContentLoaded', () => {
-      new MutationObserver(() => {
-        if (/WAV/.test(document.title)) window.reportExportStage(document.title).catch(() => {});
-      }).observe(document.querySelector('title'), { childList: true, subtree: true, characterData: true });
-    });
-  });
-  const render = async (reload = true) => {
+  const render = async (target, reload = true) => {
     exportNumber++;
     record(reload ? 'loading fixture' : 'reusing page');
     try {
       if (reload) {
-        await page.goto('/modular.html?room=long-room-render');
-        await expect(page.locator('#modularPlay')).toBeEnabled();
-        await page.getByText('Keep a performance', { exact: true }).click();
-        await page.locator('#loadScore').setInputFiles({ name: 'long-room.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(score)) });
+        target.on('pageerror', error => errors.push(error.message));
+        target.on('crash', () => record('page crashed'));
+        await target.exposeFunction('reportExportStage', record);
+        await target.addInitScript(() => {
+          document.addEventListener('DOMContentLoaded', () => {
+            new MutationObserver(() => {
+              if (/WAV/.test(document.title)) window.reportExportStage(document.title).catch(() => {});
+            }).observe(document.querySelector('title'), { childList: true, subtree: true, characterData: true });
+          });
+        });
+        await target.goto('/modular.html?room=long-room-render');
+        await expect(target.locator('#modularPlay')).toBeEnabled();
+        await target.getByText('Keep a performance', { exact: true }).click();
+        await target.locator('#loadScore').setInputFiles({ name: 'long-room.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(score)) });
       }
       const [download] = await Promise.all([
-        page.waitForEvent('download'), page.locator('#exportScore').click()
+        target.waitForEvent('download'), target.locator('#exportScore').click()
       ]);
       const bytes = await fs.readFile(await download.path());
       record('download read');
@@ -153,7 +153,15 @@ test('long-tail scores render extended room sound, sustained bells, overlap head
       throw error;
     }
   };
-  const wav = await render(), again = await render(), rate = wav.readUInt32LE(24);
+  // Close the first page and its context before the second large render.
+  const first = await browser.newPage({ baseURL });
+  let wav;
+  try {
+    wav = await render(first);
+  } finally {
+    await first.close();
+  }
+  const again = await render(page), rate = wav.readUInt32LE(24);
   expect(again.length).toBe(wav.length);
   let peak = 0, maxDifference = 0, error = 0, energy = 0;
   for (let i = 44; i < wav.length; i += 2) {
@@ -180,7 +188,7 @@ test('long-tail scores render extended room sound, sustained bells, overlap head
   expect(maxDifference).toBeLessThanOrEqual(2);
   expect(Math.sqrt(error / samples)).toBeLessThanOrEqual(Math.max(1, Math.sqrt(energy / samples) * 0.0001));
   // Also repeat without navigation: exercise disposal within one document.
-  const samePage = await render(false);
+  const samePage = await render(page, false);
   expect(samePage.length).toBe(wav.length);
   let repeatDifference = 0, repeatError = 0;
   for (let i = 44; i < wav.length; i += 2) {

@@ -12,9 +12,12 @@ for (const length of ['short', 'long']) test(length + ' drum mix travels with th
   const recipe = e.exportRecipe(), old = JSON.parse(JSON.stringify(generate(recipe)));
   assert.ok(!('drumMix' in old));
   const current = JSON.parse(JSON.stringify(generate({...recipe,drumMix:core.DRUM_MIX})));
-  assert.deepEqual(current, {...old,drumMix:1});
+  assert.deepEqual(current, {...old,drumMix:2});
+  const prior = JSON.parse(JSON.stringify(generate({...recipe,drumMix:1})));
+  assert.deepEqual(prior, {...old,drumMix:1});
+  assert.deepEqual(core.validateScore(prior),prior);
   assert.deepEqual(core.validateScore(current), current);
-  assert.throws(() => core.validateScore({...current,drumMix:2}), /drum mix/);
+  assert.throws(() => core.validateScore({...current,drumMix:3}), /drum mix/);
 });
 
 for(const length of ['short','long','infinite']) test(`full ${length} export continues beyond capture time and repeats exactly`,()=>{

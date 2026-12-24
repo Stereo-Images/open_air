@@ -1,20 +1,21 @@
-/* Open Five desktop interface. Sound starts only from an explicit click. */
+/* Open Air desktop interface. Sound starts only from an explicit click. */
 (() => {
   "use strict";
   function initialize() {
     const $ = id => document.getElementById(id);
     const audio = window.OpenModularAudio;
-    const { clock, validateScore, validTone, DRUM_MIX } = window.OpenModular;
+    const { clock, validateScore, validTone, DRUM_MIX, lineVersion } = window.OpenModular;
     const arpeggios = {
-      "cathedral": { name: "Cathedral saw", version: 73, longVersion: 74 },
-      "cathedral-ah": { name: "Vocal ah", version: 75, longVersion: 76 },
-      "layered-ah": { name: "Layered ah", version: 77, longVersion: 78 },
+      "cathedral": { name: "Cathedral saw" },
+      "cathedral-ah": { name: "Vocal ah" },
+      "layered-ah": { name: "Layered ah" },
+      "recorded-ah": { name: "Recorded ah" },
       "arpeggio": { name: "Soft saw", version: 69 },
       "organ-arp": { name: "Organ", version: 69 }
     };
     const drummer = new URLSearchParams(location.search).get('role') === 'drummer';
     if(drummer){
-      document.title='Open Five — Drummer';
+      document.title='Open Air — Drummer';
       document.querySelector('.modular-subtitle').hidden=false;
       document.querySelector('.modular-intro').textContent='Kick, hi-hats and snare. One pulse, with space between entries.';
       $('drummerControls').hidden=false;
@@ -147,7 +148,7 @@
     async function generatePerformance() {
       const recipe = await requestScore("performance");
       if (!recipe?.players?.length) throw Error("Start at least one player first.");
-      const planner = new Worker("modular-export-worker.js?v=five-96");
+      const planner = new Worker("modular-export-worker.js?v=air-97");
       try {
         return await new Promise((resolve, reject) => {
           planner.onmessage = ({ data }) => {
@@ -166,7 +167,7 @@
       const url = URL.createObjectURL(new Blob([JSON.stringify(score)], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `open-five-${score.seed.toString(16).padStart(8, "0")}-${Date.now()}.json`;
+      a.download = `open-air-${score.seed.toString(16).padStart(8, "0")}-${Date.now()}.json`;
       document.body.append(a);
       a.click();
       a.remove();
@@ -194,7 +195,7 @@
         const seed = crypto.getRandomValues(new Uint32Array(1))[0];
         const arrangement = $("arrangement").value;
         const part = arpeggios[arrangement];
-        const version = ($("modularLength").value==="long" ? part?.longVersion : undefined) ?? part?.version ?? 68;
+        const version = part ? part.version ?? lineVersion(arrangement, $("modularLength").value === "long") : 68;
         if (!await audio.start(seed, version, DRUM_MIX) || request !== revision) return;
         configure();
         post({ type: "play", tone, seed, arrangement });
@@ -239,7 +240,7 @@
       update();
       if (!file) return;
       try {
-        if (file.size > 4 * 1024 * 1024) throw Error("Choose an Open Five score smaller than 4 MB.");
+        if (file.size > 4 * 1024 * 1024) throw Error("Choose an Open Air score smaller than 4 MB.");
         const parsed = validateScore(JSON.parse(await file.text()));
         if (file !== $("loadScore").files[0] || disposed) return;
         loadedScore = parsed;
@@ -263,8 +264,8 @@
     function connect() {
       if (worker) { worker.port.postMessage({ type: "disconnect" }); worker.port.close(); }
       ready = false;
-      worker = new SharedWorker(new URL("modular-worker.js?v=five-96", location.href), { name: `open-five-96-${room}` });
-      worker.onerror = () => fail("Open Five could not connect. Reload this page to try again.");
+      worker = new SharedWorker(new URL("modular-worker.js?v=air-97", location.href), { name: `open-air-97-${room}` });
+      worker.onerror = () => fail("Open Air could not connect. Reload this page to try again.");
       worker.port.onmessageerror = () => fail("The ensemble connection failed. Reload to try again.");
       worker.port.onmessage = ({ data }) => {
         if (disposed) return;
@@ -341,10 +342,10 @@
     }
     const supported = audio && "SharedWorker" in window && !mobile && /^https?:$/.test(location.protocol);
     if (supported) {
-      try { connect(); } catch { fail("Open Five needs a desktop browser with shared-worker support."); }
+      try { connect(); } catch { fail("Open Air needs a desktop browser with shared-worker support."); }
     } else {
       $("loadScore").disabled = mobile || !audio;
-      message("Open Five needs a supported desktop browser and an HTTP(S) page.");
+      message("Open Air needs a supported desktop browser and an HTTP(S) page.");
       update();
     }
     const heartbeat = setInterval(() => {
