@@ -395,11 +395,15 @@ test('Short sings seven notes and holds a common tone for the last bar before th
       {seed:23,players:1,drums:false},{seed:99,start:1797963467.6328,step:.4}]) {
     const {e,score,recipe,arps}=run('short','recorded-ah',options);
     assert.equal(recipe.sevenNoteIntro,true);
+    assert.equal(recipe.quarterNotes,true);
     const verse=score.events.filter(ev=>ev.notes[0].kind==='bell')[1].time;
     const kick=score.events.find(ev=>ev.notes[0].kind==='kick');
     if(options.drums!==false)assert.ok(Math.abs(kick.time-verse)<1e-5);
     const intro=arps.filter(ev=>ev.time<verse-1e-5);
     assert.equal(intro.length,7);
+    assert.ok(intro.slice(0,6).every(ev=>Math.abs(ev.notes[0].duration-60/e.kitBpm)<1e-8));
+    const firstBell=score.events.find(ev=>ev.notes[0].kind==='bell');
+    assert.ok(Math.abs(verse-firstBell.time-32*60/e.kitBpm)<1e-5);
     const last=intro.at(-1), n=last.notes[0];
     assert.ok(n.legato && n.introHold && !n.answerHz);
     assert.ok(Math.abs(n.duration-240/e.kitBpm)<1e-6);
@@ -411,6 +415,12 @@ test('Short sings seven notes and holds a common tone for the last bar before th
     if(!options.start) {
       assert.deepEqual(offline(recipe),score);
       const legacy={...recipe};
+      delete legacy.quarterNotes;
+      const prior=offline(legacy);
+      const normalized=s=>s.events.map(ev=>ev.performer==='arpeggio' && ev.time<last.time-1e-5 ?
+        {...ev,notes:[{...ev.notes[0],duration:60/e.kitBpm}]} : ev);
+      assert.deepEqual(normalized(prior),score.events);
+      assert.notDeepEqual(prior.events,score.events);
       delete legacy.sevenNoteIntro;
       const old=offline(legacy);
       const rest=s=>s.events.filter(ev=>ev.performer!=='arpeggio'||ev.time>=verse-1e-5)

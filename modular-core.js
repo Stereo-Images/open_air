@@ -5337,6 +5337,7 @@
       if (isVocalLine(options.arrangement)) this.arrangement=options.arrangement;
       this.openFinalHats = options.openFinalHats !== false;
       this.sevenNoteIntro = options.sevenNoteIntro !== false;
+      this.quarterNotes = this.sevenNoteIntro && options.quarterNotes !== false;
       const opening=this.studyLine[0], beat=opening.beat;
       // Let the bell and organ speak alone for two bars, then introduce
       // three pitches from the chorus before the four-note response.
@@ -5351,6 +5352,11 @@
       const reply=this.sevenNoteIntro ? openingReply(this,hook) :
         opening.arpeggio.filter(a=>a.offset>=16*beat);
       opening.arpeggio=[...answer,...reply];
+      // Articulate six equal quarters within the eight-bar introduction.
+      // Keep the rests, downbeat and one-bar hold independent of note length.
+      if (this.quarterNotes) {
+        for (const {note} of opening.arpeggio) if (!note.introHold) note.duration=beat;
+      }
       if (this.arrangement==='layered-ah') splitAhLine(this);
     }
     makeBlock(at) {
@@ -5399,6 +5405,7 @@
     exportRecipe(){
       return {...super.exportRecipe(),planner:'arrival-study',
         ...(this.sevenNoteIntro ? {sevenNoteIntro:true} : {}),
+        ...(this.quarterNotes ? {quarterNotes:true} : {}),
         ...(this.openFinalHats ? {openFinalHats:true} : {})};
     }
     snapshot(now){return {...super.snapshot(now),version:lineVersion(this.arrangement, false)};}

@@ -148,7 +148,7 @@
     async function generatePerformance() {
       const recipe = await requestScore("performance");
       if (!recipe?.players?.length) throw Error("Start at least one player first.");
-      const planner = new Worker("modular-export-worker.js?v=air-98");
+      const planner = new Worker("modular-export-worker.js?v=air-99");
       try {
         return await new Promise((resolve, reject) => {
           planner.onmessage = ({ data }) => {
@@ -264,7 +264,7 @@
     function connect() {
       if (worker) { worker.port.postMessage({ type: "disconnect" }); worker.port.close(); }
       ready = false;
-      worker = new SharedWorker(new URL("modular-worker.js?v=air-98", location.href), { name: `open-air-98-${room}` });
+      worker = new SharedWorker(new URL("modular-worker.js?v=air-99", location.href), { name: `open-air-99-${room}` });
       worker.onerror = () => fail("Open Air could not connect. Reload this page to try again.");
       worker.port.onmessageerror = () => fail("The ensemble connection failed. Reload to try again.");
       worker.port.onmessage = ({ data }) => {
