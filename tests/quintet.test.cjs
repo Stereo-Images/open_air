@@ -15,8 +15,12 @@ test('the ordinary Bright Short draw, the listening link and the saved C take ma
   assert.equal(score.version, 79);
   assert.equal(score.drumMix, 2);
   // Pin every event in the approved Short, including the opening and final open hat.
-  assert.equal(createHash('sha256').update(JSON.stringify(score)).digest('hex'),
-    'c92d56fe888ee5e7ab7b252fbf89f2c57a0dbe2bae09d0415238fa7c7284c136');
+  // Browser and Node math libraries can differ in their last floating-point
+  // bits. Normalize for the fixture only. Never round the score being played.
+  const normalized = JSON.stringify(score, (_, value) =>
+    typeof value === 'number' ? Number(value.toFixed(9)) : value);
+  assert.equal(createHash('sha256').update(normalized).digest('hex'),
+    '85d428a68ea0975ed8ee358945bb62a951176df2350c797b2e3ea323face9429');
   const kick = score.events.find(e => e.notes[0].kind === 'kick');
   const voice = score.events.filter(e => e.time < kick.time && e.notes[0].kind === 'arpeggio');
   assert.equal(voice.length, 7);
