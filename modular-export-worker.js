@@ -1,6 +1,6 @@
 /* Compose away from the live coordinator and audio/UI threads. */
 "use strict";
-importScripts("modular-core.js?v=air-104");
+importScripts("modular-core.js?v=air-106");
 self.onmessage = ({ data }) => {
   try {
     // Historical handoffs reserve a closing minute; blocks reserve the final room tail.

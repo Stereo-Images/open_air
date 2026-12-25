@@ -1,6 +1,6 @@
 /* A shared conductor, with one explicitly started audio host for every voice. */
 "use strict";
-importScripts("modular-core.js?v=air-104");
+importScripts("modular-core.js?v=air-106");
 const { ArpeggioStudyEnsemble, OpenHatStudyEnsemble, clock } = OpenModular;
 const clients = new Map();
 let ensemble = null, host = null, nextId = 0, lastState = 0, performanceLength = null, performanceRecipe = null;

@@ -558,7 +558,10 @@ test('full performance button downloads a complete melodic WAV and a reusable ge
   for(const [i,beats] of [2,1,1,2,1,2,4].entries())
     expect(intro[i].notes[0].duration).toBeCloseTo(beats*beat,5);
   const degrees=intro.map(e=>(Math.round(12*Math.log2(e.notes[0].freq/score.tone))+120)%12);
-  expect(degrees[1]).toBe(2);
+  for (const [i,tick] of [0,8,15,22].entries()) {
+    expect((intro[i].time-intro[0].time)/beat).toBeCloseTo(tick/6,5);
+    expect(12*Math.log2(intro[i].notes[0].freq/intro[0].notes[0].freq)).toBeCloseTo([0,-1,2,4][i],5);
+  }
   expect([10,11]).toContain(degrees[5]);
   expect(intro.slice(0,6).every(e=>e.notes[0].introRelease>0)).toBe(true);
   const lastHat=score.events.findLast(e=>e.notes[0].kind==='hat');

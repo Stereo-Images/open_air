@@ -391,10 +391,43 @@ test('Short opens with space for the bell and keeps the original verses, bridge 
   }
 });
 
-test('Short sings seven notes and holds a common tone for the last bar before the drums',()=>{
+test('Recorded Short sings the four-note call and preserves the downbeat across characters',()=>{
+  for (const options of [{seed:42},{seed:0,tone:110},{seed:3,tone:184},{seed:3,tone:200,drums:false}]) {
+    const {score,recipe,arps,e}=run('short','recorded-ah',options);
+    assert.equal(recipe.vocalOpening,'hummed-b');
+    assert.deepEqual(offline(recipe),score);
+    const old=offline({...recipe,vocalOpening:'ninth-seventh'});
+    const intro=arps.slice(0,7), beat=60/e.kitBpm;
+    const [bell,verse]=score.events.filter(ev=>ev.notes[0].kind==='bell');
+    const before=s=>s.events.filter(ev=>ev.performer==='arpeggio' && ev.time<verse.time);
+    assert.equal(before(score).length,7);
+    const outside=s=>s.events.filter(ev=>ev.performer!=='arpeggio' || ev.time>=verse.time);
+    assert.deepEqual(outside(score),outside(old));
+    const start=intro[0];
+    assert.ok(Math.abs(start.time-bell.time-8.5*beat)<1e-6);
+    for (const [i,tick] of [0,8,15,22].entries()) {
+      assert.ok(Math.abs((intro[i].time-start.time)/beat-tick/6)<1e-6);
+      const step=12*Math.log2(intro[i].notes[0].freq/start.notes[0].freq);
+      assert.ok(Math.abs(step-[0,-1,2,4][i])<1e-6);
+    }
+    const ninth=intro[e.route.name==='Cool Dorian' ? 3 : 2];
+    assert.ok(Math.abs(ninth.time+ninth.notes[0].duration+ninth.notes[0].introRelease-intro[5].time)<1e-6);
+    assert.deepEqual(intro.slice(4).map(a=>a.time),before(old).slice(4).map(a=>a.time));
+    assert.ok(intro[6].notes[0].introHold);
+    assert.ok(Math.abs(intro[6].time+4*beat-verse.time)<1e-6);
+    assert.ok(intro.slice(0,6).every(ev=>ev.notes[0].introRelease>0));
+    if (options.seed===42) {
+      assert.equal(intro[3].notes[0].freq,bell.notes[0].freq);
+      assert.deepEqual(intro.slice(4),before(old).slice(4));
+      assert.deepEqual(intro.map(a=>Math.round(a.notes[0].freq)),[242,228,272,305,242,228,242]);
+    }
+  }
+});
+
+test('The earlier ninth-seventh recipe sings seven notes and holds a common tone',()=>{
   for(const options of [{seed:42},{seed:4,tone:200},{seed:0,tone:110},
       {seed:23,players:1,drums:false},{seed:99,start:1797963467.6328,step:.4}]) {
-    const {e,score,recipe,arps}=run('short','recorded-ah',options);
+    const {e,score,recipe,arps}=run('short','recorded-ah',{...options,vocalOpening:'ninth-seventh'});
     assert.equal(recipe.sevenNoteIntro,true);
     assert.equal(recipe.quarterNotes,true);
     assert.equal(recipe.vocalReleases,true);
@@ -471,7 +504,7 @@ test('Short sings seven notes and holds a common tone for the last bar before th
 
 test('Short keeps the ninth and seventh distinct in all three harmonies and vocal registers',()=>{
   for(const seed of [42,0,4,23,99]) for(const tone of [110,121,143,164,165,190,200]) {
-    const e=new core.ArrivalStudyEnsemble({seed,tone,arrangement:'recorded-ah',now:0});
+    const e=new core.ArrivalStudyEnsemble({seed,tone,arrangement:'recorded-ah',now:0,vocalOpening:'ninth-seventh'});
     const [home,verse]=e.studyLine, tones=home.chord.tones;
     const notes=home.arpeggio.map(({note})=>Math.round(12*Math.log2(note.freq/tone)));
     const degrees=notes.map(n=>(120+n)%12);
@@ -491,7 +524,7 @@ test('Short can sing three beats on the same three notes with identical release 
     const {score,arps,recipe,e}=run('short','recorded-ah',{seed,vocalOpening:'sustained'});
     assert.equal(recipe.vocalOpening,'sustained');
     assert.deepEqual(offline(recipe),score);
-    const base=run('short','recorded-ah',{seed});
+    const base=run('short','recorded-ah',{seed,vocalOpening:'ninth-seventh'});
     for (const i of [0,3,5]) {
       const n=arps[i].notes[0], original=base.arps[i].notes[0], beat=60/e.kitBpm;
       assert.ok(Math.abs(n.duration-3*beat)<1e-8);

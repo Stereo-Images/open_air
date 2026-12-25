@@ -5361,15 +5361,26 @@
     });
   }
 
-  // Shape the recorded opening around two neighbours of the tonic. Keep
-  // the ninth in the question and reserve the seventh for the last approach.
-  function ninthSeventhOpening(study) {
+  // The four-note call dips a semitone, rises a minor third, then
+  // rises a whole tone. In Dorian, start on the minor seventh so the
+  // same intervals reach the sixth, root and ninth of the minor chord.
+  function shapeRecordedOpening(study) {
     const [home,verse]=study.studyLine;
     const [root,third,fifth,seventh,ninth]=home.chord.tones;
     const triad=[root,third,fifth];
     // Borrowed light goes to iii7, which shares the ninth but not the root.
     const landing=verse.chord.tones.includes(root) ? root : ninth;
-    const degrees=[triad,[ninth],triad,triad,triad,[seventh],[landing]];
+    const hummed=study.vocalOpening==='hummed-b';
+    const contour=[0,-1,2,4];
+    const anchor=third===3 ? seventh : root;
+    const call=hummed ? contour.map(step=>[pc(anchor+step)]) : [triad,[ninth],triad,triad];
+    const degrees=[...call,triad,[seventh],[landing]];
+    if (hummed) {
+      // The first gap is a little longer. Count the three gaps in triplet
+      // sixteenths, keeping the first entry and the three-note answer fixed.
+      const start=home.arpeggio[0].offset;
+      [0,8,15,22].forEach((tick,i)=>{home.arpeggio[i].offset=start+tick*home.beat/6;});
+    }
     const hz=n=>study.tone*2**(n/12);
     const range=Array.from({length:37},(_,i)=>i-6).filter(n=>hz(n)>=165 && hz(n)<=570);
     // Keep the closest voicing to this seed's chorus, one candidate per
@@ -5379,11 +5390,12 @@
       const target=Math.round(12*Math.log2(note.freq/study.tone));
       const next=[];
       for (const n of range) {
-        if (!degrees[i].includes(pc(n)) || (!i && n===home.original)) continue;
+        if (!degrees[i].includes(pc(n)) || (!hummed && !i && n===home.original)) continue;
         let best;
         for (const {pitches,cost} of paths) {
           const step=i ? n-pitches.at(-1) : 0;
           if (i && (!step || Math.abs(step)>7)) continue;
+          if (hummed && i && i<contour.length && step!==contour[i]-contour[i-1]) continue;
           const total=cost+Math.abs(n-target)+2*Math.max(0,Math.abs(step)-5);
           if (!best || total<best.cost) best={pitches:[...pitches,n],cost:total};
         }
@@ -5406,13 +5418,12 @@
       this.sevenNoteIntro = options.sevenNoteIntro !== false;
       this.quarterNotes = this.sevenNoteIntro && options.quarterNotes !== false;
       this.vocalReleases = this.quarterNotes && isVocalLine(this.arrangement) && options.vocalReleases !== false;
-      const phrasing=options.vocalOpening ?? 'ninth-seventh';
+      const phrasing=options.vocalOpening ?? 'hummed-b';
       this.vocalOpening=this.vocalReleases && this.arrangement==='recorded-ah' &&
-        ['ninth-seventh','sustained'].includes(phrasing) ? phrasing : null;
+        ['hummed-b','ninth-seventh','sustained'].includes(phrasing) ? phrasing : null;
       const opening=this.studyLine[0], beat=opening.beat;
-      // Let the bell and organ speak alone for two bars, then introduce
-      // three pitches from the chorus before the four-note response.
-      // Reuse its timbres so no later note draws a different random value.
+      // Use the original seven entries as the source of timbres. Shape
+      // the recorded line afterwards without advancing the random stream.
       const hook=this.studyLine[3].arpeggio.filter(a=>a.note.legato).slice(0,4);
       const start=hook[1].note.freq===this.tone*2**(opening.original/12) ? 0 : 1;
       const answer=[8.5,12,14.5].map((step,i)=>{
@@ -5423,21 +5434,22 @@
       const reply=this.sevenNoteIntro ? openingReply(this,hook) :
         opening.arpeggio.filter(a=>a.offset>=16*beat);
       opening.arpeggio=[...answer,...reply];
-      // Start with six quarters before shaping the recorded phrase.
-      // Keep the rests, downbeat and one-bar hold independent of note length.
+      // The recorded line reshapes the first four attacks. Leave the
+      // three-note reply and the final one-bar hold on their original grid.
       if (this.quarterNotes) {
         for (const {note} of opening.arpeggio) if (!note.introHold) note.duration=beat;
       }
-      if (this.vocalOpening) ninthSeventhOpening(this);
+      if (this.vocalOpening) shapeRecordedOpening(this);
       // Keep a single release per pitch. Let different vowels ring
       // together, clearing the chord at the verse or on a rearticulation.
       if (this.vocalReleases) {
+        // The ninth clears when the seventh returns in the reply.
+        // Earlier recipes placed that ninth on the second attack.
+        const ninthIndex=this.vocalOpening==='hummed-b' ?
+          (opening.chord.tones[1]===3 ? 3 : 2) : 1;
         for (const [i,{offset,note}] of opening.arpeggio.entries()) {
           if (note.introHold) continue;
-          // The ninth clears as the seventh enters, even when they are
-          // voiced in different octaves. Extra sustain borrows from the
-          // release without moving the next attack or the verse.
-          const next=this.vocalOpening && i===1 ? opening.arpeggio[5] :
+          const next=this.vocalOpening && i===ninthIndex ? opening.arpeggio[5] :
             opening.arpeggio.slice(i+1).find(a=>a.note.freq===note.freq);
           note.introRelease=Math.min(14*beat,(next?.offset ?? opening.span)-offset-note.duration);
           if (this.vocalOpening && [0,3,5].includes(i)) {

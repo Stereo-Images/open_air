@@ -66,7 +66,7 @@ test('ordinary Play generates Luminous through the shared worker for '+length+' 
  host.send({type:'performance',request:1});const recipe=host.messages.find(m=>m.type==='recipe').recipe;
  assert.equal(recipe.drumMix,2);
  assert.equal(recipe.halfTimeBass,true);
- assert.equal(recipe.vocalOpening,recorded && arc ? 'ninth-seventh' : undefined);
+ assert.equal(recipe.vocalOpening,recorded && arc ? 'hummed-b' : undefined);
  assert.equal(recipe.planner,arc?'arrival-study':cathedral?'connected-study':arrangement?'arpeggio-study':'open-hat-study');assert.equal(draws.length,0);
  for(let i=0;i<4600;i++){now=i/5;host.send({type:'ping'});tick();}
  host.send({type:'score',request:2});const score=host.messages.findLast(m=>m.type==='score').score;

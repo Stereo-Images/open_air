@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 const { fresh, fromLink, fromScore } = require('../quintet.js');
 const core = require('../modular-core.js');
 
-test('the ordinary Bright Short draw, the listening link and the saved C take match', () => {
+test('the ordinary Bright Short draw and the listening link reproduce the four-note opening', () => {
   const draws = [42, 81, 217, 353, 489, 91];
   const take = fresh('Bright', 'short', undefined, () => draws.shift());
   assert.equal(draws.length, 0);
@@ -14,7 +14,7 @@ test('the ordinary Bright Short draw, the listening link and the saved C take ma
   assert.equal(score.events.length, 589);
   assert.equal(score.version, 79);
   assert.equal(score.drumMix, 2);
-  // Pin every event in the approved Short, including the opening and final open hat.
+  // Pin every event in the new Short, including the opening and final open hat.
   // Browser and Node math libraries can differ in their last floating-point
   // bits. Normalize for the fixture only. Never round the score being played.
   const marks = score.events.filter(e => e.notes[0].halfTimeBass);
@@ -23,12 +23,19 @@ test('the ordinary Bright Short draw, the listening link and the saved C take ma
     assert.equal(event.notes[0].kind, 'kick');
     assert.ok(Math.abs(event.time - (2.2 + (48 + bar) * 240 / 121)) < 1e-7);
   }
-  // Keep the original fingerprint for every musical parameter.
-  const normalized = JSON.stringify(score, (key, value) => {
+  // Check both the new take and the earlier saved recipe.
+  const fingerprint = input => createHash('sha256').update(JSON.stringify(input, (key, value) => {
     if (key === 'halfTimeBass') return undefined;
     return typeof value === 'number' ? Number(value.toFixed(9)) : value;
-  });
-  assert.equal(createHash('sha256').update(normalized).digest('hex'),
+  })).digest('hex');
+  assert.equal(fingerprint(score),'4e06768f526ccdf9eb08f2a7d41490dff6c2ed485fa6274f808f3677a4f357b4');
+  const earlier = new core.ArrivalStudyEnsemble({seed:42, tone:121, now:0, arrangement:'recorded-ah',
+    vocalOpening:'ninth-seventh', halfTimeBass:true});
+  [81,217,353,489].forEach((seed,i)=>earlier.join('w'+i,{seed,length:'short',now:0}));
+  earlier.join('d',{seed:91,role:'drummer',length:'short',level:1,now:0});
+  for(let i=0; earlier.members.size && i<1000; i++) earlier.plan(i/5);
+  const archived = core.validateScore({...earlier.snapshot(200),drumMix:core.DRUM_MIX});
+  assert.equal(fingerprint(archived),
     '85d428a68ea0975ed8ee358945bb62a951176df2350c797b2e3ea323face9429');
   const kick = score.events.find(e => e.notes[0].kind === 'kick');
   const voice = score.events.filter(e => e.time < kick.time && e.notes[0].kind === 'arpeggio');
@@ -61,6 +68,13 @@ test('all six choices use ordinary harmonic routes, preserve the roster and draw
       assert.notEqual(next.score.seed, seed);
       assert.equal(next.duration, duration);
       for (const {score} of [reference, next]) {
+        if (duration === 'short') {
+          const call = score.events.filter(e => e.performer === 'arpeggio').slice(0, 4);
+          const pitches = call.map(e => Math.round(12 * Math.log2(e.notes[0].freq / score.tone)));
+          assert.deepEqual(pitches.map(n => (n + 120) % 12),
+            character === 'Cool' ? [10, 9, 0, 2] : [0, 11, 2, 4]);
+          assert.deepEqual(pitches.map(n => n - pitches[0]), [0, -1, 2, 4]);
+        }
         const bars = score.events.filter(e => e.notes[0].halfTimeBass);
         assert.ok(duration === 'long' ? bars.length > 6 : bars.length === 6);
         const beat = 60 / bars[0].notes[0].bpm;
