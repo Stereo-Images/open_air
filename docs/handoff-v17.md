@@ -8,7 +8,7 @@ This archive describes the controls and music of score format 17. For the curren
 
 *Bells, bass, and quiet organ chords by Aaron Koppel / Stereo Images.*
 
-**[Open Air](https://stereo-images.github.io/open_modular/)**
+**[Open Air](https://stereo-images.github.io/open_air/)**
 
 Each player window contributes a bell voice to a shared conductor. Up to four upper players take turns developing a harmony, with at most three bell events in the foreground. A fading tone hands the room to another player; a slower bass entry can change the meaning of the bells already ringing. Quiet, sustained organ chords, usually in a lower octave, provide a recurring harmonic anchor. Bells strike, swell, move through a chord, and occasionally answer one another. Additional windows take turns resting.
 
@@ -16,7 +16,7 @@ Open Air is a separate project from [Open](https://github.com/Stereo-Images/open
 
 ## Listening
 
-1. Visit the **[Open Air launcher](https://stereo-images.github.io/open_modular/)** and click **Open Air** to launch a player in a new window.
+1. Visit the **[Open Air launcher](https://stereo-images.github.io/open_air/)** and click **Open Air** to launch a player in a new window.
 2. Choose a root tone and length, then press **Play** in that player.
 3. Click **Open Air** again on the landing page to add another player, or use **Add a window** inside a player. Each new player stays silent until you press its **Play** button.
 4. Stop or close individual players whenever you like; the others continue.
@@ -102,8 +102,8 @@ Envelope choices use a dedicated stream derived from each event seed. Handoffs, 
 ## Running locally
 
 ```sh
-git clone https://github.com/Stereo-Images/open_modular.git
-cd open_modular
+git clone https://github.com/Stereo-Images/open_air.git
+cd open_air
 node tests/serve.cjs
 ```
 

@@ -2,7 +2,7 @@
 
 *Aaron Koppel / Stereo Images · v0.1.0*
 
-**[Play Open Air](https://stereo-images.github.io/open_modular/)** · [Bright · Short 42](https://stereo-images.github.io/open_modular/?take=42) · [Studio](https://stereo-images.github.io/open_modular/modular.html?room=open)
+**[Play Open Air](https://stereo-images.github.io/open_air/)** · [Bright · Short 42](https://stereo-images.github.io/open_air/?take=42) · [Studio](https://stereo-images.github.io/open_air/modular.html?room=open)
 
 Open Air is a generative electronic quintet for bells, organ, bass, voice and drums. It plays ambient techno with microhouse flourishes. The browser writes and plays the music locally with the Web Audio API. The sung line uses short waveform cycles from Aaron Koppel’s voice.
 
@@ -58,13 +58,13 @@ The file picker reads locally without microphone access or server upload. The cy
 
 ### Reproducing Bright · Short 42
 
-[Open the performance](https://stereo-images.github.io/open_modular/?take=42) and press **Play**. The compact link uses the audition roster (81, 217, 353, 489 and drummer 91 at full level). The standard Short planner draws Luminous for seed 42. Its default ninth–seventh opening has seven vocal entries before the first kick at 18.068 seconds. There are 589 events, including the kit controls. No audio file, custom notes or special arrangement are loaded.
+[Open the performance](https://stereo-images.github.io/open_air/?take=42) and press **Play**. The compact link uses the audition roster (81, 217, 353, 489 and drummer 91 at full level). The standard Short planner draws Luminous for seed 42. Its default ninth–seventh opening has seven vocal entries before the first kick at 18.068 seconds. There are 589 events, including the kit controls. No audio file, custom notes or special arrangement are loaded.
 
 Character selects among the ordinary planner’s harmonic routes. Four internal melodic streams supply the bell and organ voicing, with the bass and voice following the harmony. The same planner runs for linked and fresh takes. Choosing Bright and Short gives access to this music, but a new draw usually has different seeds. The ensemble number alone does not capture the entire group.
 
 ## Studio and named rooms
 
-The [studio](https://stereo-images.github.io/open_modular/modular.html?room=open) keeps the earlier independent-window player for changing the root, trying other arrangements, joining a performance and opening older scores. Use [the room launcher](https://stereo-images.github.io/open_modular/?room=open) to open several studio windows, or use **Add a window** and **Add drummer** from a player. Use the same desktop browser, profile and site. Set `?room=name` for a separate ensemble on the same computer.
+The [studio](https://stereo-images.github.io/open_air/modular.html?room=open) keeps the earlier independent-window player for changing the root, trying other arrangements, joining a performance and opening older scores. Use [the room launcher](https://stereo-images.github.io/open_air/?room=open) to open several studio windows, or use **Add a window** and **Add drummer** from a player. Use the same desktop browser, profile and site. Set `?room=name` for a separate ensemble on the same computer.
 
 The studio can start with one window. For the full group use four melodic windows and one drummer. Up to eight melodic windows can join and take turns. Choose Short or Long per player. The window where you press **Play** sets the arrangement and root (110–200 Hz, default 121 Hz), and sends the audio to the speakers. Closing a supporting window removes future entries while its scheduled sounds finish. **Stop** ends the group.
 
@@ -92,7 +92,7 @@ The three earlier choir arrangements keep their free opening. The planner reads 
 
 The sustained choir passage uses a synthesized vowel source. Overlapping 120–250 ms grains move through the source slowly, aligned to whole pitch periods. During this passage the player’s part reads **Voice**. Its Solo and Mute controls cover the dry sound and room send. The browser generates the voice locally from the score.
 
-The open hats in the second half of Long and in Short’s half-time chorus come from [the earlier percussion study](https://github.com/Stereo-Images/open_modular/pull/19). The original [Open](https://github.com/Stereo-Images/open) player and its two-track EP remain separate from Open Air.
+The open hats in the second half of Long and in Short’s half-time chorus come from [the earlier percussion study](https://github.com/Stereo-Images/open_air/pull/19). The original [Open](https://github.com/Stereo-Images/open) player and its two-track EP remain separate from Open Air.
 
 ### The arpeggio
 
@@ -227,7 +227,7 @@ The muted kick settles at **42 Hz** through a flat **160 Hz** low-pass. Its uppe
 
 In new Short and Long performances, the kick, snare, open and closed hats and all hat echoes share one stereo drum bus. After the existing gentle saturation, a **1.35:1** compressor softens the body of the louder hits. It has a **−28 dBFS** threshold, a **4 dB** soft knee and a maximum reduction of **0.75 dB**. Both channels follow the same envelope. There is no lookahead or makeup gain, and the drummer’s maximum level and master gain stay the same.
 
-During half-time the direct bass sits **1 dB lower**. In [Bright Short 42](https://stereo-images.github.io/open_modular/?take=42) that is the six-bar final chorus, from **1:37.41 to 1:49.31**. In Long the bass stays at its original level through the sixteen-bar slowdown. The reduction begins when the kick settles on beats one and three and ends when that pattern breaks up. The drummer sets the timing for each performance. A 20 ms fade at each boundary keeps sustained notes smooth, with no gain change between consecutive bars. The shared room send stays at its previous level.
+During half-time the direct bass sits **1 dB lower**. In [Bright Short 42](https://stereo-images.github.io/open_air/?take=42) that is the six-bar final chorus, from **1:37.41 to 1:49.31**. In Long the bass stays at its original level through the sixteen-bar slowdown. The reduction begins when the kick settles on beats one and three and ends when that pattern breaks up. The drummer sets the timing for each performance. A 20 ms fade at each boundary keeps sustained notes smooth, with no gain change between consecutive bars. The shared room send stays at its previous level.
 
 The kick alone briefly lowers the bass by up to **0.9 dB**. The dip follows the kick’s actual level and decay. It affects the bass and its send to the room. Notes already hanging in the reverb keep ringing. Muting the drummer, turning the drums down to zero or soloing the bass leaves the bass unducked.
 
@@ -254,8 +254,8 @@ Saved formats **1–18, 22–61, 67–71 and 73–78** retain their historical p
 ## Running locally
 
 ```sh
-git clone https://github.com/Stereo-Images/open_modular.git
-cd open_modular
+git clone https://github.com/Stereo-Images/open_air.git
+cd open_air
 node tests/serve.cjs
 ```
 
