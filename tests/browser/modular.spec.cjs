@@ -72,10 +72,18 @@ test('the quintet starts once, shares instrument controls and saves the playing 
   await page.getByRole('button', { name: 'Open Voice window' }).click();
   const voice = await popup;
   await expect(voice.getByRole('heading')).toHaveText('Voice');
+  const focus = page.getByRole('checkbox', {name: 'Closer voice on held notes'});
+  const remote = voice.getByRole('checkbox', {name: 'Closer voice on held notes'});
+  await expect(focus).toBeChecked();
+  await remote.uncheck();
+  await expect(focus).not.toBeChecked();
+  await focus.check();
+  await expect(remote).toBeChecked();
   await voice.getByRole('button', { name: 'Solo Voice' }).click();
   await expect(page.getByRole('button', { name: 'Solo Voice' })).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#listen').click();
   await expect(page.locator('#listen')).toHaveText('Stop');
+  await expect(remote).toBeDisabled();
   await page.getByRole('button', { name: 'Mute Voice' }).click();
   await expect(voice.getByRole('button', { name: 'Mute Voice' })).toHaveAttribute('aria-pressed', 'true');
   await expect(voice.getByRole('button', { name: 'Solo Voice' })).toHaveAttribute('aria-pressed', 'false');

@@ -8,7 +8,9 @@ Open Air is a generative electronic quintet for bells, organ, bass, voice and dr
 
 The title recalls the open window of [*Open*](https://github.com/Stereo-Images/open), the breath behind the sung notes and Bach’s *Air*, an inspiration for the moving line over held chords.
 
-In **Short**, a bell marks the first chord. The recorded voice sings four notes in quick succession. Three more answer, the last held for a full bar. The voices ring together until the drums enter. When the opening chord comes back, the snare drops out and the kick falls into half-time while the voice keeps moving. **Long** gives the instruments more room. The kick slows as the hats speed up. Held notes carry the melody across chord changes.
+In **Short**, a soft bell marks the first chord. The voice sings four notes, then answers with three. A two-note pickup leads into each chorus. Listen for the last vowel breaking into quick repeats just before the second chorus. When the opening chord returns, the kick falls into half-time and three voices sing together. The opening call returns slowly as the drums fall away.
+
+**Long** gives the instruments more room. The kick slows as the hats speed up. Held notes carry the melody across chord changes.
 
 ## Listening
 
@@ -49,8 +51,12 @@ For a remix, import the five stems and **Shared room WAV** at the same start tim
 The built-in Voice uses Aaron Koppel’s seven recorded registers. Press **Play** to hear it. To try your own, open **Voice** or scroll below the five players.
 
 1. **Upload voice** accepts one or more audio files your browser can decode, up to 15 MB and 15 seconds each. Hold a comfortable “ah” for 3–5 seconds in a quiet room. One recording covers the whole range. For more color, try a low, middle and high note. Use **Add recordings** for another batch.
-2. **Auto-select** suggests steady takes at different pitches. When pitches are less than a semitone apart, selecting one replaces the other. Choose **Only** to audition one recording, or check several to blend them. The preview plays up to three of this take’s first Voice notes with the written releases, early reflections and dotted echoes. It leaves out the shared room and adjusts the preview level for listening.
+2. **Auto-select** suggests steady takes at different pitches. When pitches are less than a semitone apart, selecting one replaces the other. Choose **Only** to audition one recording, or check several to blend them. The preview plays the four opening Voice notes in Short or up to three notes in Long with the written releases, early reflections and dotted echoes. It leaves out the shared room and adjusts the preview level for listening.
 3. Choose **Use my voice**, then **Play** or **Replay**. **Another take** and all six Character and Duration combinations keep that voice. **Preview this take** updates the audition after a change. Stop playback before editing. **Restore default** clears all imported recordings and restores Aaron’s voice.
+
+**Closer voice on held notes** is on by default for Bright, Cool and Bittersweet in Short. It works with both the built-in and uploaded voices. At the start of a held note the doubles, synthetic breath and reverb are quieter. The full room returns by 380 ms. For pitches outside your recordings’ range, the player also adjusts the upper harmonics of the nearest sample by up to 3 dB to keep some of your original vowel color. Fast articulations and Long retain their usual sound.
+
+Stop playback to switch the setting and replay the same take. The setting affects listening, Voice previews, Voice and room stems, and the full mix. It stays in this tab. The score, chord changes, pulse and ending are identical in both settings.
 
 The browser finds a stable pitched stretch, extracts eleven phase-aligned cycles and matches the instrument’s note levels. With multiple pitches it interpolates the vowel timbre between neighboring recordings on a log-frequency scale. Notes outside the range use the closest recording. The written pitches, harmony, timing, other players and random draws stay the same. Automatic selection estimates pitch stability and periodicity. Listen for background sounds and choose the take you prefer.
 
@@ -58,7 +64,9 @@ The file picker reads locally without microphone access or server upload. The cy
 
 ### Reproducing Bright · Short 42
 
-[Open the performance](https://stereo-images.github.io/open_air/?take=42) and press **Play**. The compact link uses the audition roster (81, 217, 353, 489 and drummer 91 at full level). The standard Short planner draws Luminous for seed 42. The four-note call and three-note reply give seven vocal entries before the first kick at 18.068 seconds. There are 589 events, including the kit controls. No audio file, custom notes or special arrangement are loaded.
+[Open the performance](https://stereo-images.github.io/open_air/?take=42) and press **Play**. The compact link uses the audition roster (81, 217, 353, 489 and drummer 91 at full level). The standard Short planner draws Luminous for seed 42. The four-note call and three-note reply give seven vocal entries before the first kick at 18.068 seconds. The saved score contains 589 events, including the kit controls.
+
+On playback and WAV export the quintet player arranges the chorus parts and closing phrase from that score. This applies to new and linked Short takes in all three characters and to matching scores loaded in the quintet player. The studio uses its own live arrangement. Choose **Full mix WAV** to keep the performance exactly as rendered.
 
 Character selects among the ordinary planner’s harmonic routes. Four internal melodic streams supply the bell and organ voicing, with the bass and voice following the harmony. The same planner runs for linked and fresh takes. Choosing Bright and Short gives access to this music, but a new draw usually has different seeds. The ensemble number alone does not capture the entire group.
 
@@ -100,7 +108,7 @@ In either length, use **Solo** or **Mute** on the **Voice** row to hear how the 
 
 The default **Recorded ah + dotted delay** uses seven registers of the processed “ah”. Each holds a series of single cycles from the vowel. The browser follows the attack once and moves between the last two cycles during a hold. Two quiet layers follow the same pitch. A little breath comes through at the attack. In Short, the opening harmony comes from the overlapping notes of this one melody. The player needs neither microphone access nor a backing track.
 
-Choose **Vocal ah + dotted delay** for synthetic unison singing or **Cathedral saw + dotted delay** for a filtered saw. For the same seeds, these share the recorded voice’s chords and drum patterns. The recorded voice has its own seven-note opening in Short. The melodies match from the first verse onward. The extended opening releases apply only to the voices. The voices share the cathedral reflections, reverb and dotted delays. Long keeps its separate sustained choir passage.
+Choose **Vocal ah + dotted delay** for synthetic unison singing or **Cathedral saw + dotted delay** for a filtered saw. For the same seeds, these share the recorded voice’s chords and drum patterns. The recorded voice has its own seven-note opening in Short. The studio melodies match from the first verse onward. The extended opening releases apply only to the voices. The voices share the cathedral reflections, reverb and dotted delays. Long keeps its separate sustained choir passage.
 
 Three synthesized voices use slightly different breath, vowel resonances and timing. The central voice fades in over 22 ms on short notes and 44 ms on sustained notes. In unison, the other two voices join within 5 ms of the central voice. Each note starts on the open “ah” vowel and keeps it through the release. The envelope articulates the line without an added click. The **Voice** controls cover all three singers. Unison scores use formats 75 and 76. Saved scores in formats 73 and 74 keep their saw sound.
 
@@ -131,13 +139,13 @@ The tempo stays fixed throughout. With a drummer, the last chord brings the only
 | Bars | Section | What to listen for in Luminous, seed 42 at 121 Hz |
 | --- | --- | --- |
 | 1–8 | Introduction | At **0:02** the bell sounds over Imaj9. Between **0:06.4** and **0:08.2** the voice sings 242, 228, 272 and 305 Hz. The fourth note recalls the opening bell. At **0:13.4** it answers with 242, 228 and 242 Hz. The last note holds from **0:16.1** until the first kick at **0:18.1**. |
-| 9–16 | Verse 1 | At **0:18** the change to ii7 brings in a quarter-note kick and offbeat hats. The beat stays at 121 BPM. A bar of space sets up the hook. |
-| 17–24 | Chorus 1 | At **0:34** the full tune comes in over vi9. The upper notes are approximately 305, 242, 228 and 242 Hz. |
+| 9–16 | Verse 1 | At **0:18** the change to ii7 brings in a quarter-note kick and offbeat hats. The beat stays at 121 BPM. At **0:33** the voice picks up two notes from the opening call. |
+| 17–24 | Chorus 1 | At **0:34** the full tune comes in over vi9. A single voice sings 305, 242, 228 and 242 Hz. The bass jumps an octave on the offbeat and returns low just before the next bar. |
 | 25–32 | Verse 2 | At **0:50** the bass moves to iii7 and the voice reverses the order of its verse notes. |
-| 33–40 | Chorus 2 | At **1:06** vi9 returns with the same upper line, sixteenth-note replies and open hats. |
-| 41–48 | Bridge | At **1:22** the hook drops out. The bass moves to IV. At **1:29** the drums soften under four bars of V9sus4. |
-| 49–54 | Final chorus | At **1:37** the suspended chord resolves to the opening major ninth. The chorus returns over six bars of half-time kick and hi-hats. The last open hat at **1:48.56** rings out by itself in the kit. |
-| 55–56 | Release | At **1:49** the kit drops out. The last sung note hangs over the held chord and the room rings out. |
+| 33–40 | Chorus 2 | At **1:05** the second pickup note repeats in two short slices. At **1:06** a lower voice joins the held notes over vi9. |
+| 41–48 | Bridge | At **1:22** the hook drops out. The bass moves to IV. At **1:29** the drums soften under four bars of V9sus4. The last pickup leaves a beat of room sound before the downbeat. |
+| 49–54 | Final chorus | At **1:37** the suspended chord resolves to the opening major ninth. A third voice joins the sustained notes. The bass leaves more space under six bars of half-time kick and hi-hats. The last open hat at **1:48.56** rings out by itself in the kit. |
+| 55–56 | Release | At **1:49** the kit drops out. The four-note opening call returns with 45% more time between notes. Its final vowel trails into the room. |
 
 The route, tempo, pitches and timbres come from the seed and the players. The four players in this example use seeds 81, 217, 353 and 489, with drummer 91. New Short performances with the sung line or cathedral saw use the `arrival-study` recipe with `sevenNoteIntro`, `quarterNotes`, `openFinalHats` and `ringFinalHat` enabled. Vocal arrangements also use `vocalReleases`. Recorded ah sets `vocalOpening` to `hummed-b`. Earlier `ninth-seventh` and `sustained` recipes keep the original three-note opening and four-note answer. Saved score files retain all written notes. Seed links play the current arrangement. Recipes without this setting retain their original melody and durations. New Short recipes set `snareFreeTurn` to leave out the snare during the change. Older recipes keep the original snare part. Earlier recipes keep their original opening and final hats when the corresponding flags are absent. Saved `arc-study` recipes keep the early saw entry and drumless final chorus. Existing `dotted-study` Short recipes retain their free opening, two-bar changes, choir and changing pulse.
 

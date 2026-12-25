@@ -200,7 +200,7 @@ function modularAudioHarness() {
   return h;
 }
 
-test('Open Air uses the same recorded vowel, onsets and stereo signal on live and saved pitches', async () => {
+test('Short and Long share the recorded vowel and only held Short notes have optional focus', async () => {
   const h = modularAudioHarness(), audio = h.sandbox.OpenModularAudio;
   const ctx = () => h.contexts[0];
   const render = async (version, legato, duration, freq) => {
@@ -215,6 +215,13 @@ test('Open Air uses the same recorded vowel, onsets and stereo signal on live an
     assert.equal(source.buffer.length,Math.ceil(duration*24000));
     for (const t of [45/121,90/121])
       assert.ok(nodes.some(n=>n.kind==='delay' && n.delayTime.value===t));
+    const room = nodes.find(n => n.gain?.events.some(([op,v]) => op==='ramp' && v===1.08));
+    const closer = version===79 && legato && h.sandbox.OpenAirVoiceSource.focused;
+    assert.equal(!!room,closer);
+    if (closer) {
+      assert.equal(room.gain.events[0][1],.7);
+      assert.ok(Math.abs(room.gain.events[1][2]-room.gain.events[0][2]-.345)<1e-8);
+    }
     const channels = [0,1].map(i=>source.buffer.getChannelData(i).slice());
     for (const x of channels) {
       assert.equal(x[0],0);
@@ -229,8 +236,14 @@ test('Open Air uses the same recorded vowel, onsets and stereo signal on live an
     return channels;
   };
   for (const [held,secs,hz] of [[false,.2,181.295],[true,.8,242]]) {
+    h.sandbox.OpenAirVoiceSource.setFocused(false);
     const short=await render(79,held,secs,hz), long=await render(80,held,secs,hz);
     assert.deepEqual(long,short);
+    h.sandbox.OpenAirVoiceSource.setFocused(true);
+    assert.deepEqual(await render(80,held,secs,hz),long);
+    const closer=await render(79,held,secs,hz);
+    if (held) assert.ok(short[0].some((x,i) => Math.abs(x-closer[0][i])>1e-5));
+    else assert.deepEqual(closer,short);
   }
   await render(80,true,5.5,570);
 });

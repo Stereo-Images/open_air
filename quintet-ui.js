@@ -49,6 +49,9 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
     if (locked) pausePreviews();
     for (const v of voicePanels()) {
       showSamples(v, locked);
+      v.focusLabel.hidden = take?.duration !== 'short';
+      v.focus.disabled = locked || v.focusLabel.hidden;
+      v.focus.checked = window.OpenAirVoiceSource.focused;
       v.upload.disabled = locked;
       v.upload.textContent = samples.length ? 'Add recordings' : 'Upload voice';
       v.use.disabled = locked || !voiceCandidate;
@@ -172,6 +175,17 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
     };
     make('strong', 'My voice');
     make('p', 'Choose one or more 3–5 second “ah” recordings. Try low, middle and high notes in your comfortable range. Files stay in this tab.', 'small');
+    const focusLabel = make('label', '', 'only');
+    const focus = doc.createElement('input');
+    focus.type = 'checkbox';
+    focusLabel.append(focus, 'Closer voice on held notes');
+    focus.onchange = () => {
+      if (voiceLocked() || take.duration !== 'short') return;
+      pausePreviews();
+      window.OpenAirVoiceSource.setFocused(focus.checked);
+      if (selected.length) prepareVoice([], selected);
+      else refreshVoice();
+    };
     const actions = make('div', '', 'voice-actions');
     const button = label => {
       const b = doc.createElement('button');
@@ -203,7 +217,7 @@ document.addEventListener('DOMContentLoaded', function initializeQuintet() {
       else pausePreviews(preview);
     });
     const notice = panel.window && make('p', $('voiceNotice').textContent, 'small');
-    panel.voice = { upload, use, reset, preview, status, caption, notice, list, help, blend, update };
+    panel.voice = { focusLabel, focus, upload, use, reset, preview, status, caption, notice, list, help, blend, update };
     blend.onclick = () => prepareVoice([], OpenAirVoiceUpload.recommend(samples));
     update.onclick = () => prepareVoice([], selected);
     container.append(region);

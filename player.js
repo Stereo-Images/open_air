@@ -1580,13 +1580,17 @@
   // The dry attack stays close. Two quiet reflections reach opposite
   // sides before the long shared room takes over. Filter the send only
   // so that low notes do not continually excite the bottom of the room.
-  function cathedralSend(own, ctx, input, destination, wetSend, note) {
+  function cathedralSend(own, ctx, input, destination, wetSend, note, time = 0) {
     const high=own(ctx.createBiquadFilter());
     high.type='highpass';high.frequency.value=215;high.Q.value=-3;
     input.connect(high);
     const pre=own(ctx.createDelay(.12)), send=own(ctx.createGain());
     pre.delayTime.value=.035;
     send.gain.value=note.recorded ? 1.08 : 1.32;
+    if (note.voiceFocus) {
+      send.gain.setValueAtTime(.7,time+.035);
+      send.gain.linearRampToValueAtTime(1.08,time+.38);
+    }
     high.connect(pre);pre.connect(send);send.connect(wetSend);
     for (const [delay,side,amount] of [[.055,.79,.16],[.087,-.72,.12]]) {
       const wall=own(ctx.createDelay(.12)), pan=own(ctx.createStereoPanner()), level=own(ctx.createGain());
@@ -1730,9 +1734,21 @@
     const nodes=[], own=node=>{nodes.push(trackNode(ctx,node));return node;};
     try {
       const source=own(ctx.createBufferSource()), dry=own(ctx.createGain());
-      source.buffer = note.recorded
-        ? window.OpenAirVoice(ctx, note, mulberry32(note.airSeed ^ 0x41485231), previewBank)
+      const sung=note.sliceOf ? {...note,duration:note.sliceOf} : note;
+      const vowel = note.recorded
+        ? window.OpenAirVoice(ctx, sung, mulberry32(note.airSeed ^ 0x41485231), previewBank)
         : sungAhBuffer(ctx, note);
+      if (note.sliceOf) {
+        const size=Math.min(vowel.length,Math.ceil(note.duration*vowel.sampleRate));
+        const clip=ctx.createBuffer(vowel.numberOfChannels,size,vowel.sampleRate);
+        const fade=Math.min(size,Math.round(.012*vowel.sampleRate));
+        for (let ch=0;ch<vowel.numberOfChannels;ch++) {
+          const data=clip.getChannelData(ch);
+          data.set(vowel.getChannelData(ch).subarray(0,size));
+          for (let j=0;j<fade;j++) data[size-1-j]*=.5-.5*Math.cos(Math.PI*j/fade);
+        }
+        source.buffer=clip;
+      } else source.buffer=vowel;
       dry.gain.value = note.recorded ? 1.34 : note.legato ? 1 : note.layered ? .93 : 1.12;
       // Fade the pitched release before the split so dry voice, room
       // and dotted echoes follow the same breath. The buffer ends at zero.
@@ -1744,7 +1760,7 @@
         source.connect(voice);
       }
       voice.connect(dry);dry.connect(destination);
-      const tail=cathedralSend(own,ctx,voice,destination,wetSend,note);
+      const tail=cathedralSend(own,ctx,voice,destination,wetSend,note,time);
       source.start(time);
       registerVoice(ctx,nodes,time+soundingDuration(note)+tail);
     } catch(error) {
@@ -2697,6 +2713,14 @@
     send.gain.setTargetAtTime(targetSend, origin, 2.5);
   }
 
+  function shortBreath(node, origin, breath) {
+    const {gap,end}=breath;
+    node.gain.setValueAtTime(1,origin+gap-.045);
+    node.gain.linearRampToValueAtTime(0,origin+gap);
+    node.gain.setValueAtTime(0,origin+end-.012);
+    node.gain.linearRampToValueAtTime(1,origin+end);
+  }
+
   async function renderWavSession(sessionSnapshot) {
     const sampleRate = sessionSnapshot.sampleRate;
     const exportDuration = sessionSnapshot.exportDuration;
@@ -2724,7 +2748,7 @@
       const offlineReturn = own(offlineCtx.createGain());
       offlineReturn.gain.value = REVERB_RETURN_LEVEL;
 
-      const masterInput = sessionSnapshot.highpass ? createHighpass(offlineCtx, 12, own) : offlineMaster;
+      let masterInput = sessionSnapshot.highpass ? createHighpass(offlineCtx, 12, own) : offlineMaster;
       if (sessionSnapshot.highpass) masterInput.connect(offlineMaster);
       offlineMaster.connect(offlineCtx.destination);
       initializeNoteDrift(offlineCtx, sessionSnapshot.seed, sessionSnapshot.drumMix);
@@ -2738,6 +2762,12 @@
       offlineReverb.connect(offlineReverbLP);
       highpassOutput(offlineCtx, offlineReverbLP, sessionSnapshot.highpass ? (sessionSnapshot.version >= 34 ? 180 : 40) : 0, own).connect(offlineReturn);
       offlineReturn.connect(masterInput);
+      if (sessionSnapshot.breath) {
+        const dry = own(offlineCtx.createGain());
+        dry.connect(masterInput);
+        shortBreath(dry,0,sessionSnapshot.breath);
+        masterInput = dry;
+      }
       automateMix(offlineMaster, offlineSend, 0, sessionSnapshot.density);
       if (sessionSnapshot.part && sessionSnapshot.part !== 'mix')
         exportBuses(offlineCtx, sessionSnapshot.part, masterInput, offlineSend, own);
@@ -2933,6 +2963,7 @@
       const fixedRoom = version >= 59;
       const layered = version===77 || version===78;
       const recorded = version===79 || version===80;
+      const closer = version===79 && window.OpenAirVoiceSource?.focused;
       const sungAh = version===75 || version===76 || layered || recorded;
       const dotted = version===73 || version===74 || sungAh;
       const spectralSawVoice = version===71 || dotted;
@@ -2951,7 +2982,8 @@
       const organFilter = { start: 1200 + color() * 400, peak: 1700 + color() * 400, end: 900 + color() * 400 };
       return { time, ending: false, ...(reference && !fixedRoom?{spectralMotion:event.spectralMotion}:{}), notes: event.notes.map(note => {
         if (note.kind==='arpeggio') {
-          if (sungAh) return {...note,time,sungAh,layered,recorded,airSeed:event.seed,dotted};
+          if (sungAh) return {...note,time,sungAh,layered,recorded,airSeed:event.seed,dotted,
+            ...(closer && note.legato ? {voiceFocus:true} : {})};
           if (spectralSawVoice) return {...note,time,cathedral:true,airSeed:event.seed,dotted};
           if (!note.organ) return cathedral ? {...note,time,cathedral:true} : {...note,time};
           // Share the existing organ registration and effects. Only shorten
@@ -3062,13 +3094,14 @@
     function scorePerformance(input) {
       const score = window.OpenModular.validateScore(input);
       const groups = score.events.map(event => planEvent(event, event.time, score.version));
+      const breath = window.OpenAir?.arrangeShort?.(groups, score);
       groups.at(-1).ending = true;
       const lastEnd = Math.max(...groups.flatMap(g => g.notes.map(n => n.time + soundingDuration(n))));
       const roomSeconds = window.OpenModular.roomSeconds(score.version);
       return { modular: true, version: score.version, drumMix: score.drumMix, highpass: score.version >= 12,
         roomSeconds, roomProfile: window.OpenModular.roomProfile(score.version),
         seed: score.seed, tone: score.tone, density: 0.12,
-        groups, continuation: null, sampleRate: 44100,
+        groups, breath, continuation: null, sampleRate: 44100,
         minimumExportDuration: lastEnd + 2,
         exportDuration: lastEnd + roomSeconds + 0.465,
         filename: `open-air-${seedHex(score.seed)}-${Date.now()}.wav` };
@@ -3194,6 +3227,12 @@
           if (request !== startRequest || disposed || !isPlaying) return false;
         }
         sessionSnapshot = performance;
+        if (performance.breath) {
+          const dry = trackNode(audioContext,audioContext.createGain());
+          dry.connect(bus.masterInput);
+          shortBreath(dry,bus.origin,performance.breath);
+          bus.masterInput = dry;
+        }
         if (mix) {
           bus.instrumentChannels = bus.channels = new Map();
           setMix(mix);
@@ -3213,7 +3252,7 @@
           .filter(note => note.recorded && note.kind === 'arpeggio' && note.volume > 0);
         if (!notes.length) throw Error("Choose a take with a recorded Voice part.");
         const start = notes[0].time;
-        const phrase = notes.slice(0, 3).filter(note => note.time - start <= 3.25);
+        const phrase = notes.slice(0, input.version === 79 ? 4 : 3).filter(note => note.time - start <= 3.25);
         const seconds = Math.max(...phrase.map(n => n.time - start + soundingDuration(n) + 90 / n.bpm));
         const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 44100), 44100);
         const unusedRoom = ctx.createGain();

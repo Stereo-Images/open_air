@@ -125,3 +125,26 @@ test('midpoints interpolate timbre in log pitch and outlying notes retain the cl
   assert.notDeepEqual(sound(mid, [low, high]), sound(mid, [low]));
   assert.notDeepEqual(sound(mid, [low, high]), sound(mid, [high]));
 });
+
+test('closer Short vowels preserve the note level and leave the source and short articulations intact', () => {
+  const window = {};
+  vm.runInNewContext(source, window);
+  const bank = analyse(vector(160), sr).bank;
+  const before = JSON.stringify(bank);
+  const ctx = { createBuffer(channels, n) {
+    const data = Array.from({length:channels},()=>new Float32Array(n));
+    return {data, getChannelData:i=>data[i]};
+  }};
+  const render = (voiceFocus,legato=true) => window.OpenAirVoice(ctx,
+    {duration:.6,pan:0,volume:.02,bpm:121,freq:242,legato,voiceFocus},()=>.5,bank).data;
+  const rms = pair => Math.sqrt(pair.reduce((p,a)=>p+a.reduce((q,x)=>q+x*x,0),0)/pair[0].length);
+  assert.equal(window.OpenAirVoiceSource.focused,true);
+  window.OpenAirVoiceSource.setFocused(false);
+  assert.equal(window.OpenAirVoiceSource.focused,false);
+  assert.deepEqual(render(false,false),render(true,false));
+  const a=render(false),b=render(true);
+  assert.notDeepEqual(a,b);
+  assert.ok(Math.abs(rms(a)-rms(b))<1e-9);
+  assert.equal(JSON.stringify(bank),before);
+  assert.deepEqual(render(false),a);
+});

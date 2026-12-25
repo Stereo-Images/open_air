@@ -81,8 +81,10 @@
     ] },
   ];
 
-  let customRegisters = null;
+  let customRegisters = null, focused = true;
   root.OpenAirVoiceSource = Object.freeze({
+    get focused() { return focused; },
+    setFocused(value) { focused = value === true; },
     set(bank) { customRegisters = bank; },
     reset() { customRegisters = null; }
   });
@@ -114,6 +116,43 @@
       row.map((x, i) => x + amount * (hi.cycles[k][i] - x)));
   }
 
+  // When one recording must cover notes outside its register, pitch
+  // shifting moves the resonances of the vowel too. Estimate their broad
+  // envelope over all frames. Tilt the existing harmonics toward their
+  // original strengths in Hz, by at most 3 dB. Preserve phase and motion.
+  const basis = Array.from({length:32}, (_,k) => Array.from({length:64}, (_,i) =>
+    [Math.cos(Math.PI*k*i/32), Math.sin(Math.PI*k*i/32)]));
+  function vowelColor(cycles, ratio) {
+    const amount = .45*smooth(Math.abs(Math.log2(ratio))*4);
+    if (amount < .001) return cycles;
+    const power = new Float64Array(32);
+    const frames = cycles.map(row => basis.map((wave,k) => {
+      let re = 0, im = 0;
+      for (let i=0; i<64; i++) {
+        re += row[i]*wave[i][0]/32;
+        im += row[i]*wave[i][1]/32;
+      }
+      power[k] += (re*re+im*im)/cycles.length;
+      return [re,im];
+    }));
+    const envelope = power.map((v,k) =>
+      Math.sqrt(400 + (.5*v+.25*(power[k-1] ?? v)+.25*(power[k+1] ?? v))));
+    const delta = envelope.map((level,k) => {
+      const pos = k*ratio, lo = Math.floor(pos);
+      if (k<2 || pos<1 || lo>=31) return 0;
+      const target = envelope[lo]+(pos-lo)*(envelope[lo+1]-envelope[lo]);
+      const db = Math.max(-3,Math.min(3,amount*20*Math.log10(target/level)));
+      return 10**(db/20)-1;
+    });
+    return cycles.map((row,j) => Array.from(row,(x,i) => {
+      for (let k=2; k<32; k++) {
+        const [re,im] = frames[j][k];
+        x += delta[k]*(re*basis[k][i][0]+im*basis[k][i][1]);
+      }
+      return x;
+    }));
+  }
+
   // Advancing by the written frequency keeps tuning independent of register.
   // A preview supplies its own bank without changing live playback or exports.
   root.OpenAirVoice = function recordedAh(ctx, note, random, bank = customRegisters || registers) {
@@ -121,8 +160,12 @@
     const n = Math.ceil((note.duration + (note.introRelease ?? 0))*sr);
     const buffer = ctx.createBuffer(2, n, sr);
     const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
-    const cycles = cyclesAt(bank, note.freq);
+    let cycles = cyclesAt(bank, note.freq);
     const held = note.legato;
+    if (note.voiceFocus && held && bank !== registers) {
+      const nearest = Math.max(bank[0].hz, Math.min(note.freq, bank.at(-1).hz));
+      if (nearest !== note.freq) cycles = vowelColor(cycles, note.freq / nearest);
+    }
     const release = Math.min(note.duration*.38, held ? .21 : .07);
     // Let a written half note sustain the vowel for twice as long.
     // The breath, pitch and final release still follow their own clocks.
@@ -164,14 +207,17 @@
         // band around 6 kHz. It recedes after the attack on held notes.
         const d = noise-previous2;
         const breath = held ? .026+.183*smooth(t/.043)*Math.exp(-t/.215) : .058;
-        const air = (d-diff2)*breath;
+        // Expose the singer at the front of held notes. Bring the doubles
+        // and breath back together as the vowel opens into the room.
+        const focus = note.voiceFocus && held ? 1-smooth((t-.115)/.255) : 0;
+        const air = (d-diff2)*breath*(1-.5*focus);
         previous2 = previous; previous = noise;
         diff2 = diff; diff = d;
         // The last bar before the drums is sung in one breath. Sustain
         // the vowel through the bar, then release into the same room.
         const fall = note.introHold ? .63+.37*Math.exp(-t/.32) :
           held ? .32+.68*Math.exp(-Math.max(0,t-sustain)/vowelDecay) : Math.exp(-t/.082);
-        const gain = (side ? .32 : 1)*opening*fall*smooth(remaining/release);
+        const gain = (side ? .32-.17*focus : 1)*opening*fall*smooth(remaining/release);
         const sample = gain*(vowel/2048+air);
         left[i] += l*sample;
         right[i] += r*sample;

@@ -1,5 +1,9 @@
 # Open Air checks
 
+Run `node --test tests/short-reprise.test.cjs` to check the quintet’s Short arrangement across all three characters. It preserves every bell and the complete introduction, checks all three vocal pickups, the two sample cuts, chorus harmonies, bass timing, the beat of room sound and the four-note reprise. The arrangement runs on playback groups, leaving saved scores intact.
+
+**Closer voice on held notes** has coverage in `voice-upload.test.cjs`, `player.test.cjs` and `browser/modular.spec.cjs`. The checks cover note levels, unmodified source samples, unchanged Long and short articulations, the return of reverb, and the two linked Voice controls. The standard 589-event Bright Short 42 fixture remains unchanged.
+
 The home page uses five instrument buses. Run `node --test tests/quintet.test.cjs` for the six Character and Duration choices, link round trips and fingerprints of both the hummed and earlier 589-event Bright Short 42 performances. The player tests check the five monitor paths, equal offline frame counts, untrimmed stereo PCM and 24-bit sample order. Browser checks cover transport, pop-out controls, score saving and the fallback when a window is blocked. Named-room tests use an explicit `?room=` URL.
 
 Run `node --test tests/voice-upload.test.cjs tests/quintet.test.cjs` for local vowel analysis, selection, pitch interpolation, preview isolation, restore and ordinary generation. The browser suite uses short WAV fixtures built from a cycle already in the instrument. It checks both Voice panels, multi-file selection, failed replacements, preview metadata, transport locks, score identity and reload. Use `npx playwright test tests/browser/modular.spec.cjs -g 'Voice preview|Voice previews'` to target these cases.
